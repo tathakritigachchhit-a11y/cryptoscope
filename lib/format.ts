@@ -6,15 +6,18 @@ const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
  */
 export function formatPrice(value: number | null): string {
   if (value === null) return "—";
-  if (value >= 1) {
-    return value.toLocaleString("en-US", {
+  const usd = (n: number) =>
+    n.toLocaleString("en-US", {
       style: "currency",
       currency: "USD",
       maximumFractionDigits: 2,
       minimumFractionDigits: 2,
     });
+  if (value >= 1) return usd(value);
+  if (value >= 0.0001) {
+    const rounded = Number(value.toPrecision(4));
+    return rounded >= 1 ? usd(rounded) : `$${rounded}`; // e.g. 0.99999 -> $1.00
   }
-  if (value >= 0.0001) return `$${Number(value.toPrecision(4))}`;
   if (value <= 0) return "$0";
 
   // 4 significant digits, rounded: 0.0000100048 -> "0.0₄1000"

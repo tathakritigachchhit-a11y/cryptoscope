@@ -1,10 +1,13 @@
 import { Suspense } from "react";
 import { RefreshButton } from "@/components/refresh-button";
+import { SearchBar, SearchBarFallback } from "@/components/search-bar";
+import { SearchResults, SearchResultsSkeleton } from "@/components/search-results";
 import { SolPriceSkeleton, TrendingPoolsSkeleton } from "@/components/skeletons";
 import { SolPriceCard } from "@/components/sol-price-card";
 import { TrendingPools } from "@/components/trending-pools";
+import { normalizeSearchQuery } from "@/lib/search";
 
-export default function Home() {
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-6 sm:px-6 sm:py-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -28,6 +31,9 @@ export default function Home() {
       </header>
 
       <main className="mt-8 flex flex-col gap-6">
+        <Suspense fallback={<SearchBarFallback />}>
+          <TokenSearch searchParams={searchParams} />
+        </Suspense>
         <Suspense fallback={<SolPriceSkeleton />}>
           <SolPriceCard />
         </Suspense>
@@ -48,6 +54,27 @@ export default function Home() {
         </a>{" "}
         (free Demo API). Not financial advice.
       </footer>
+    </div>
+  );
+}
+
+/** Reads `?q=` at request time; the rest of the page stays in the static shell. */
+async function TokenSearch({
+  searchParams,
+}: {
+  searchParams: PageProps<"/">["searchParams"];
+}) {
+  const query = normalizeSearchQuery((await searchParams).q);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <SearchBar initialQuery={query} />
+      {query ? (
+        // A new key per query shows the skeleton while each new search loads.
+        <Suspense key={`results:${query}`} fallback={<SearchResultsSkeleton query={query} />}>
+          <SearchResults query={query} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

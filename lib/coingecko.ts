@@ -198,3 +198,176 @@ export async function getTrendingSolanaPools(
 
   return { pools, fetchedAt: Date.now() };
 }
+
+/* ------------------------------------------------------------------ */
+/* Token search (GeckoTerminal pool search, grouped by token)          */
+/* ------------------------------------------------------------------ */
+
+/** Search results change slowly; cache each normalized query for ~5 min. */
+const SEARCH_CACHE = { stale: 60, revalidate: 300, expire: 600 } as const;
+const SEARCH_RESULT_LIMIT = 10;
+
+export type TokenSearchResult = {
+  address: string;
+  symbol: string;
+  name: string;
+  /** Set only for tokens listed on CoinGecko; look-alike tokens have none. */
+  coingeckoId: string | null;
+  /** Price, 24h change and liquidity come from the token's top pool (see below). */
+  priceUsd: number | null;
+  /** Only available when the token is the pool's base token. */
+  change24h: number | null;
+  topPool: {
+    address: string;
+    name: string;
+    dexName: string;
+    liquidityUsd: number | null;
+  };
+  /** Number of pools in this response that contain the token. */
+  poolCount: number;
+};
+
+type SearchPoolsResponse = {
+  data: {
+    id: string;
+    attributes: {
+      address: string;
+      name: string;
+      base_token_price_usd: string | null;
+      quote_token_price_usd: string | null;
+      reserve_in_usd: string | null;
+      price_change_percentage?: { h24?: string | null };
+    };
+    relationships: {
+      base_token?: Relationship;
+      quote_token?: Relationship;
+      dex?: Relationship;
+    };
+  }[];
+  included?: {
+    id: string;
+    type: string;
+    attributes: {
+      name?: string;
+      symbol?: string;
+      address?: string;
+      coingecko_coin_id?: string | null;
+    };
+  }[];
+};
+
+/**
+ * Searches Solana tokens by name, symbol or mint address.
+ *
+ * CoinGecko's on-chain search returns *pools*, so the same token appears many
+ * times. We group by token, keep tokens that actually match the query (as the
+ * base or quote token), and take price data from each token's most reliable
+ * pool: the deepest pool against another CoinGecko-listed token, else the
+ * deepest pool overall. CoinGecko-listed tokens are listed first; unlisted ones are often
+ * look-alikes and are labelled as such in the UI.
+ *
+ * `query` must already be normalized (see lib/search.ts) so equivalent
+ * searches share one cache entry.
+ */
+export async function searchSolanaTokens(
+  query: string,
+): Promise<{ results: TokenSearchResult[]; fetchedAt: number }> {
+  "use cache";
+  cacheLife(SEARCH_CACHE);
+
+  const res = await cgFetch<SearchPoolsResponse>(
+    `/onchain/search/pools?query=${encodeURIComponent(query)}&network=solana&include=base_token,quote_token,dex&page=1`,
+  );
+
+  const included = new Map(
+    (res.included ?? []).map((item) => [`${item.type}:${item.id}`, item]),
+  );
+  const lookup = (rel: Relationship | undefined) =>
+    rel?.data ? included.get(`${rel.data.type}:${rel.data.id}`) : undefined;
+
+  const matches = (token: { symbol?: string; name?: string; address?: string }) =>
+    (token.symbol ?? "").toLowerCase().includes(query) ||
+    (token.name ?? "").toLowerCase().includes(query) ||
+    (token.address ?? "").toLowerCase() === query;
+
+  // Insertion order of the Map keeps CoinGecko's relevance order.
+  const byToken = new Map<string, TokenSearchResult>();
+  /**
+   * Rank of the best pool seen so far, per token address. Pools whose other
+   * token is also CoinGecko-listed rank above all others, so a real token's
+   * figures don't come from a pool against a look-alike token (those often
+   * report huge, unrealistic liquidity). Within each group, deeper wins.
+   */
+  const rank = new Map<string, [number, number]>();
+  const better = (a: [number, number], b: [number, number] | undefined) =>
+    !b || a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
+
+  for (const pool of res.data) {
+    const a = pool.attributes;
+    const liquidity = toNumber(a.reserve_in_usd);
+    const dex = lookup(pool.relationships.dex);
+    const baseToken = lookup(pool.relationships.base_token);
+    const quoteToken = lookup(pool.relationships.quote_token);
+    const sides = [
+      {
+        token: baseToken,
+        other: quoteToken,
+        price: toNumber(a.base_token_price_usd),
+        change: toNumber(a.price_change_percentage?.h24),
+      },
+      {
+        token: quoteToken,
+        other: baseToken,
+        price: toNumber(a.quote_token_price_usd),
+        change: null, // pool price change refers to the base token
+      },
+    ];
+
+    for (const { token, other, price, change } of sides) {
+      const t = token?.attributes;
+      if (!t?.address || !matches(t)) continue;
+
+      const existing = byToken.get(t.address);
+      const candidate = {
+        priceUsd: price,
+        change24h: change,
+        topPool: {
+          address: a.address,
+          name: a.name,
+          dexName: dex?.attributes.name ?? pool.relationships.dex?.data?.id ?? "—",
+          liquidityUsd: liquidity,
+        },
+      };
+      const candidateRank: [number, number] = [
+        other?.attributes.coingecko_coin_id ? 1 : 0,
+        liquidity ?? -1,
+      ];
+
+      if (!existing) {
+        byToken.set(t.address, {
+          address: t.address,
+          symbol: t.symbol ?? "?",
+          name: t.name ?? t.symbol ?? "Unknown",
+          coingeckoId: t.coingecko_coin_id ?? null,
+          poolCount: 1,
+          ...candidate,
+        });
+        rank.set(t.address, candidateRank);
+      } else {
+        existing.poolCount += 1;
+        if (better(candidateRank, rank.get(t.address))) {
+          Object.assign(existing, candidate);
+          rank.set(t.address, candidateRank);
+        }
+      }
+    }
+  }
+
+  const all = [...byToken.values()];
+  const results = [
+    ...all.filter((t) => t.coingeckoId),
+    ...all.filter((t) => !t.coingeckoId),
+  ].slice(0, SEARCH_RESULT_LIMIT);
+
+  return { results, fetchedAt: Date.now() };
+}
