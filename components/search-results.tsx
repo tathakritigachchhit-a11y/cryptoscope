@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { searchSolanaTokens, type TokenSearchResult } from "@/lib/coingecko";
 import { formatCompactUsd, formatPrice, formatTimeUtc } from "@/lib/format";
 import { SEARCH_MIN_LENGTH } from "@/lib/search";
@@ -141,13 +142,19 @@ function ResultsHeader({
 function TokenCell({ token }: { token: TokenSearchResult }) {
   const listed = Boolean(token.coingeckoId);
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <Link
+      href={`/token/${token.address}`}
+      aria-label={`View ${token.symbol} (${token.name}) details`}
+      className="group flex min-w-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40"
+    >
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-zinc-700 to-zinc-800 text-[10px] font-semibold text-zinc-200 ring-1 ring-white/10">
         {token.symbol.slice(0, 3).toUpperCase()}
       </span>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-medium text-zinc-100">{token.symbol}</span>
+          <span className="font-medium text-zinc-100 group-hover:text-white group-hover:underline group-hover:decoration-white/30 group-hover:underline-offset-4">
+            {token.symbol}
+          </span>
           {listed ? (
             <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-px text-[10px] font-medium text-emerald-300">
               Listed on CoinGecko
@@ -162,7 +169,7 @@ function TokenCell({ token }: { token: TokenSearchResult }) {
           {token.name} · <span className="font-mono" title={token.address}>{shortAddress(token.address)}</span>
         </p>
       </div>
-    </div>
+    </Link>
   );
 }
 

@@ -30,6 +30,7 @@ export type CoinGeckoErrorCode =
   | "missing_key" // COINGECKO_API_KEY not set on the server
   | "unauthorized" // key rejected (401/403)
   | "rate_limited" // 429
+  | "not_found" // 404, e.g. unknown token address
   | "unavailable" // network error, timeout or 5xx
   | "bad_response"; // other 4xx or an unexpected response body
 
@@ -72,6 +73,7 @@ async function settle<T>(
 export function statusToErrorCode(status: number): CoinGeckoErrorCode {
   if (status === 429) return "rate_limited";
   if (status === 401 || status === 403) return "unauthorized";
+  if (status === 404) return "not_found";
   if (status >= 500) return "unavailable";
   return "bad_response";
 }
@@ -289,6 +291,7 @@ type SearchPoolsResponse = {
       quote_token_price_usd: string | null;
       reserve_in_usd: string | null;
       price_change_percentage?: { h24?: string | null };
+      volume_usd?: { h24?: string | null };
     };
     relationships: {
       base_token?: Relationship;
@@ -426,4 +429,153 @@ async function fetchSearchSolanaTokens(
   ].slice(0, SEARCH_RESULT_LIMIT);
 
   return { results, fetchedAt: Date.now() };
+}
+
+/* ------------------------------------------------------------------ */
+/* Token details (GeckoTerminal token + its pools)                     */
+/* ------------------------------------------------------------------ */
+
+const TOKEN_POOL_LIMIT = 10;
+
+export type TokenPool = {
+  address: string;
+  name: string;
+  dexName: string;
+  /** Whether the token is the pool's base or quote token. */
+  side: "base" | "quote";
+  pairedWith: { symbol: string; listed: boolean };
+  /** This token's USD price in this pool. */
+  priceUsd: number | null;
+  /** GeckoTerminal's pool change refers to the base token, so null on the quote side. */
+  change24h: number | null;
+  volume24hUsd: number | null;
+  liquidityUsd: number | null;
+};
+
+export type TokenDetails = {
+  address: string;
+  name: string;
+  symbol: string;
+  /** Set only for tokens listed on CoinGecko. */
+  coingeckoId: string | null;
+  priceUsd: number | null;
+  /** 24h volume across all of the token's pools. */
+  volume24hUsd: number | null;
+  /** Liquidity across all of the token's pools, as reported. */
+  totalLiquidityUsd: number | null;
+  /** As reported by CoinGecko; null when not reported (common for unlisted tokens). */
+  marketCapUsd: number | null;
+  /** Price x total supply on Solana. */
+  fdvUsd: number | null;
+  /** From the top-ranked pool where the token is the base token, if any. */
+  change24h: { value: number; poolName: string; dexName: string } | null;
+  /** Up to 10 pools: paired with a CoinGecko-listed token first, then by liquidity. */
+  pools: TokenPool[];
+  /** Number of pools in the API response (the 20 most-traded in 24h at most). */
+  poolsInResponse: number;
+  fetchedAt: number;
+};
+
+type TokenInfoResponse = {
+  data: {
+    attributes: {
+      address: string;
+      name: string | null;
+      symbol: string | null;
+      coingecko_coin_id: string | null;
+      price_usd: string | null;
+      fdv_usd: string | null;
+      market_cap_usd: string | null;
+      total_reserve_in_usd: string | null;
+      volume_usd?: { h24?: string | null };
+    };
+  };
+};
+
+/** Same JSON:API shape as pool search. */
+type TokenPoolsResponse = SearchPoolsResponse;
+
+/**
+ * Token details by mint address. Two requests in parallel, cached together
+ * for ~1 minute. An unknown address returns { ok: false, code: "not_found" }.
+ * `address` must already be validated with isSolanaAddress().
+ */
+export async function getTokenDetails(
+  address: string,
+): Promise<CoinGeckoResult<TokenDetails>> {
+  "use cache";
+  return settle(() => fetchTokenDetails(address), MARKET_CACHE);
+}
+
+async function fetchTokenDetails(address: string): Promise<TokenDetails> {
+  const encoded = encodeURIComponent(address);
+  const [info, poolsRes] = await Promise.all([
+    cgFetch<TokenInfoResponse>(`/onchain/networks/solana/tokens/${encoded}`),
+    cgFetch<TokenPoolsResponse>(
+      // Sorted by 24h volume: the default sort surfaces pools against
+      // look-alike tokens with huge claimed liquidity but little real trading
+      // (for USDC, 19 of 20 pools); by volume, 18 of 20 are real pairs.
+      `/onchain/networks/solana/tokens/${encoded}/pools?include=base_token,quote_token,dex&page=1&sort=h24_volume_usd_desc`,
+    ),
+  ]);
+
+  const t = info.data.attributes;
+
+  const included = new Map(
+    (poolsRes.included ?? []).map((item) => [`${item.type}:${item.id}`, item]),
+  );
+  const lookup = (rel: Relationship | undefined) =>
+    rel?.data ? included.get(`${rel.data.type}:${rel.data.id}`) : undefined;
+
+  const allPools = poolsRes.data.flatMap((pool): TokenPool[] => {
+    const a = pool.attributes;
+    const base = lookup(pool.relationships.base_token)?.attributes;
+    const quote = lookup(pool.relationships.quote_token)?.attributes;
+    const dex = lookup(pool.relationships.dex);
+    const side = base?.address === t.address ? "base" : quote?.address === t.address ? "quote" : null;
+    if (!side) return []; // pool doesn't actually contain this token
+    const other = side === "base" ? quote : base;
+
+    return [
+      {
+        address: a.address,
+        name: a.name,
+        dexName: dex?.attributes.name ?? pool.relationships.dex?.data?.id ?? "—",
+        side,
+        pairedWith: { symbol: other?.symbol ?? "?", listed: Boolean(other?.coingecko_coin_id) },
+        priceUsd: toNumber(side === "base" ? a.base_token_price_usd : a.quote_token_price_usd),
+        change24h: side === "base" ? toNumber(a.price_change_percentage?.h24) : null,
+        volume24hUsd: toNumber(a.volume_usd?.h24),
+        liquidityUsd: toNumber(a.reserve_in_usd),
+      },
+    ];
+  });
+
+  // Pools against look-alike tokens often report huge, unrealistic liquidity,
+  // so pools paired with a CoinGecko-listed token rank first.
+  allPools.sort(
+    (x, y) =>
+      Number(y.pairedWith.listed) - Number(x.pairedWith.listed) ||
+      (y.liquidityUsd ?? -1) - (x.liquidityUsd ?? -1),
+  );
+
+  const changePool = allPools.find((p) => p.side === "base" && p.change24h !== null);
+
+  return {
+    address: t.address,
+    name: t.name ?? t.symbol ?? "Unknown token",
+    symbol: t.symbol ?? "?",
+    coingeckoId: t.coingecko_coin_id ?? null,
+    priceUsd: toNumber(t.price_usd),
+    volume24hUsd: toNumber(t.volume_usd?.h24),
+    totalLiquidityUsd: toNumber(t.total_reserve_in_usd),
+    marketCapUsd: toNumber(t.market_cap_usd),
+    fdvUsd: toNumber(t.fdv_usd),
+    change24h: changePool
+      ? { value: changePool.change24h!, poolName: changePool.name, dexName: changePool.dexName }
+      : null,
+    pools: allPools.slice(0, TOKEN_POOL_LIMIT),
+    poolsInResponse: poolsRes.data.length,
+    fetchedAt: Date.now(),
+  };
 }

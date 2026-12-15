@@ -2,11 +2,13 @@
 
 A simple Solana market research dashboard built on the free [CoinGecko API](https://www.coingecko.com/en/api) (Demo plan).
 
-**Current features (Phase 1)**
+**Current features**
 
 - Live SOL price, 24h change, market cap and 24h volume
 - Top 10 trending Solana pools (CoinGecko on-chain data): pool, token symbol/name, DEX, price, 24h change, 24h volume, liquidity
-- Refresh button, loading skeletons, error states
+- Token search by name, symbol or mint address; CoinGecko-listed tokens first, unlisted look-alikes labelled
+- Token details page (`/token/<mint address>`): price, 24h change, 24h volume, liquidity, market cap and FDV as reported, full mint address with copy button, GeckoTerminal / Solscan / CoinGecko links, and top pools
+- Refresh button, loading skeletons, error and not-found states
 - Responsive dark UI (table on desktop, cards on mobile)
 
 ## Stack
@@ -21,7 +23,7 @@ Browser ──> Next.js server components ──> lib/coingecko.ts ──> api.c
 
 - `lib/coingecko.ts` is **server-only**. The API key is read from `COINGECKO_API_KEY` and sent as the `x-cg-demo-api-key` header. It is never sent to the browser or logged.
 - Responses are cached on the server for ~60 seconds (`"use cache"` + `cacheLife`) to save API quota.
-- Endpoints used: `/simple/price` and `/onchain/networks/solana/trending_pools`.
+- Endpoints used: `/simple/price`, `/onchain/networks/solana/trending_pools`, `/onchain/search/pools`, `/onchain/networks/solana/tokens/{address}` and `/onchain/networks/solana/tokens/{address}/pools`.
 
 ## Configuration
 

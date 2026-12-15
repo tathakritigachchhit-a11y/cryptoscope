@@ -13,6 +13,10 @@ const MESSAGES: Record<CoinGeckoErrorCode, { message: string; hint: string }> = 
     message: "CoinGecko's free API limit was reached for the moment.",
     hint: "Please wait about a minute, then use Refresh.",
   },
+  not_found: {
+    message: "CoinGecko has no data for this item.",
+    hint: "Check the address or search again.",
+  },
   unavailable: {
     message: "CoinGecko couldn't be reached right now.",
     hint: "This is usually temporary. Please try Refresh in a moment.",
