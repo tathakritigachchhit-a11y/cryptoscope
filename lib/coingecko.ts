@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
+import { safeLogoUrl } from "./logos";
 
 /**
  * Minimal server-only client for CoinGecko's free Demo API.
@@ -168,6 +169,8 @@ export type TrendingPool = {
   name: string;
   baseSymbol: string;
   baseName: string;
+  /** Validated CoinGecko logo URL, or null (UI shows initials). */
+  baseLogoUrl: string | null;
   quoteSymbol: string;
   dexName: string;
   priceUsd: number | null;
@@ -198,7 +201,7 @@ type TrendingPoolsResponse = {
   included?: {
     id: string;
     type: string;
-    attributes: { name?: string; symbol?: string };
+    attributes: { name?: string; symbol?: string; image_url?: string | null };
   }[];
 };
 
@@ -241,6 +244,7 @@ async function fetchTrendingSolanaPools(
       name: a.name,
       baseSymbol: base?.attributes.symbol ?? nameBase,
       baseName: base?.attributes.name ?? nameBase,
+      baseLogoUrl: safeLogoUrl(base?.attributes.image_url),
       quoteSymbol: quote?.attributes.symbol ?? nameQuote,
       dexName: dex?.attributes.name ?? pool.relationships.dex?.data?.id ?? "—",
       priceUsd: toNumber(a.base_token_price_usd),
@@ -267,6 +271,8 @@ export type TokenSearchResult = {
   name: string;
   /** Set only for tokens listed on CoinGecko; look-alike tokens have none. */
   coingeckoId: string | null;
+  /** Validated CoinGecko logo URL, or null (UI shows initials). */
+  logoUrl: string | null;
   /** Price, 24h change and liquidity come from the token's top pool (see below). */
   priceUsd: number | null;
   /** Only available when the token is the pool's base token. */
@@ -307,6 +313,7 @@ type SearchPoolsResponse = {
       symbol?: string;
       address?: string;
       coingecko_coin_id?: string | null;
+      image_url?: string | null;
     };
   }[];
 };
@@ -408,6 +415,7 @@ async function fetchSearchSolanaTokens(
           symbol: t.symbol ?? "?",
           name: t.name ?? t.symbol ?? "Unknown",
           coingeckoId: t.coingecko_coin_id ?? null,
+          logoUrl: safeLogoUrl(t.image_url),
           poolCount: 1,
           ...candidate,
         });
@@ -458,6 +466,8 @@ export type TokenDetails = {
   symbol: string;
   /** Set only for tokens listed on CoinGecko. */
   coingeckoId: string | null;
+  /** Validated CoinGecko logo URL, or null (UI shows initials). */
+  logoUrl: string | null;
   priceUsd: number | null;
   /** 24h volume across all of the token's pools. */
   volume24hUsd: number | null;
@@ -483,6 +493,7 @@ type TokenInfoResponse = {
       name: string | null;
       symbol: string | null;
       coingecko_coin_id: string | null;
+      image_url?: string | null;
       price_usd: string | null;
       fdv_usd: string | null;
       market_cap_usd: string | null;
@@ -566,6 +577,7 @@ async function fetchTokenDetails(address: string): Promise<TokenDetails> {
     name: t.name ?? t.symbol ?? "Unknown token",
     symbol: t.symbol ?? "?",
     coingeckoId: t.coingecko_coin_id ?? null,
+    logoUrl: safeLogoUrl(t.image_url),
     priceUsd: toNumber(t.price_usd),
     volume24hUsd: toNumber(t.volume_usd?.h24),
     totalLiquidityUsd: toNumber(t.total_reserve_in_usd),

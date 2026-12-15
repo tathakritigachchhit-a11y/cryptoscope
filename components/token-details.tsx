@@ -12,6 +12,7 @@ import {
 import { ChangeBadge } from "./change-badge";
 import { CopyButton } from "./copy-button";
 import { ErrorCard } from "./error-card";
+import { TokenLogo } from "./token-logo";
 
 const panel = "rounded-2xl border border-white/[0.07] bg-white/[0.025]";
 
@@ -47,9 +48,7 @@ function Overview({ token }: { token: TokenDetails }) {
       />
       <div className="relative">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-zinc-700 to-zinc-800 text-xs font-semibold text-zinc-100 ring-1 ring-white/10">
-            {token.symbol.slice(0, 4).toUpperCase()}
-          </span>
+          <TokenLogo src={token.logoUrl} symbol={token.symbol} size="lg" />
           <div className="min-w-0">
             <h1 className="truncate text-xl font-semibold tracking-tight text-white sm:text-2xl">
               {token.name}
