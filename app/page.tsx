@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { BrandSymbol, BrandWordmark } from "@/components/brand";
 import { RefreshButton } from "@/components/refresh-button";
 import { SearchBar, SearchBarFallback } from "@/components/search-bar";
 import { SearchResults, SearchResultsSkeleton } from "@/components/search-results";
@@ -12,12 +13,11 @@ export default function Home({ searchParams }: PageProps<"/">) {
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-6 sm:px-6 sm:py-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#9945FF] via-[#6d6cf7] to-[#14F195] shadow-[0_0_24px_-4px_rgba(153,69,255,0.6)]"
-          />
+          <BrandSymbol />
           <div>
-            <h1 className="text-lg font-semibold tracking-tight text-white">CryptoScope</h1>
+            <h1 className="text-lg font-semibold tracking-tight">
+              <BrandWordmark />
+            </h1>
             <p className="text-xs text-zinc-500">Solana market dashboard</p>
           </div>
         </div>

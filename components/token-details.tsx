@@ -12,7 +12,7 @@ import {
 import { ChangeBadge } from "./change-badge";
 import { CopyButton } from "./copy-button";
 import { ErrorCard } from "./error-card";
-import { TokenLogo } from "./token-logo";
+import { CommunityLogoNote, TokenLogo } from "./token-logo";
 
 const panel = "rounded-2xl border border-white/[0.07] bg-white/[0.025]";
 
@@ -48,7 +48,7 @@ function Overview({ token }: { token: TokenDetails }) {
       />
       <div className="relative">
         <div className="flex flex-wrap items-center gap-3">
-          <TokenLogo src={token.logoUrl} symbol={token.symbol} size="lg" />
+          <TokenLogo logo={token.logo} symbol={token.symbol} size="lg" />
           <div className="min-w-0">
             <h1 className="truncate text-xl font-semibold tracking-tight text-white sm:text-2xl">
               {token.name}
@@ -57,6 +57,12 @@ function Overview({ token }: { token: TokenDetails }) {
           </div>
           <ListingBadge listed={listed} />
         </div>
+
+        {token.logo?.source === "community" ? (
+          <div className="mt-3">
+            <CommunityLogoNote />
+          </div>
+        ) : null}
 
         {!listed ? (
           <p

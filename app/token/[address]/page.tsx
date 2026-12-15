@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BrandSymbol, BrandWordmark } from "@/components/brand";
 import { RefreshButton } from "@/components/refresh-button";
 import { TokenDetailsSkeleton, TokenDetailsView } from "@/components/token-details";
 
@@ -28,11 +29,10 @@ function TokenPageShell({ children }: { children: React.ReactNode }) {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center gap-3" aria-label="CryptoScope dashboard">
-            <span
-              aria-hidden
-              className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#9945FF] via-[#6d6cf7] to-[#14F195] shadow-[0_0_24px_-4px_rgba(153,69,255,0.6)]"
-            />
-            <span className="text-lg font-semibold tracking-tight text-white">CryptoScope</span>
+            <BrandSymbol />
+            <span className="text-lg font-semibold tracking-tight">
+              <BrandWordmark />
+            </span>
           </Link>
         </div>
         <div className="flex items-center gap-3">

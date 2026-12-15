@@ -2,6 +2,7 @@ import { getSolPrice } from "@/lib/coingecko";
 import { formatCompactUsd, formatPrice, formatTimeUtc } from "@/lib/format";
 import { ChangeBadge } from "./change-badge";
 import { ErrorCard } from "./error-card";
+import { SolanaLogo } from "./solana-logo";
 
 export async function SolPriceCard() {
   const result = await getSolPrice();
@@ -19,9 +20,7 @@ export async function SolPriceCard() {
       <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195] text-xs font-bold text-black">
-              SOL
-            </span>
+            <SolanaLogo />
             <div>
               <p className="text-sm font-medium text-zinc-200">Solana</p>
               <p className="text-xs text-zinc-500">SOL / USD</p>

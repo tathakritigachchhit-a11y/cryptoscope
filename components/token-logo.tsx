@@ -1,22 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { TokenLogoImage } from "@/lib/logos";
 
 const SIZES = {
-  sm: { box: "h-8 w-8", text: "text-[10px]", px: 32, chars: 3 },
-  lg: { box: "h-11 w-11", text: "text-xs", px: 44, chars: 4 },
+  sm: { box: "h-8 w-8", text: "text-[10px]", px: 32, chars: 3, badge: "h-3.5 w-3.5 text-[9px]" },
+  lg: { box: "h-11 w-11", text: "text-xs", px: 44, chars: 4, badge: "h-4 w-4 text-[10px]" },
 } as const;
 
+export const COMMUNITY_LOGO_LABEL =
+  "Community-supplied image (GeckoTerminal), not verified by CoinGecko";
+
 /**
- * Circular token logo. `src` must already be validated (lib/logos.ts); when it
- * is null, or the image fails to load, the token's initials are shown instead.
+ * Circular token logo. `logo` must come from safeLogo() (lib/logos.ts); when
+ * it is null, or the image fails to load, the token's initials are shown.
+ * CoinGecko logos look like before; community-supplied images get an amber
+ * ring and "!" badge so they never pass for an official logo.
  */
 export function TokenLogo({
-  src,
+  logo,
   symbol,
   size = "sm",
 }: {
-  src: string | null;
+  logo: TokenLogoImage | null;
   symbol: string;
   size?: keyof typeof SIZES;
 }) {
@@ -30,37 +36,72 @@ export function TokenLogo({
     if (img && img.complete && img.naturalWidth === 0) setFailed(true);
   }, []);
 
-  const ring = "shrink-0 rounded-full ring-1 ring-white/10";
-
-  if (!src || failed) {
+  if (!logo || failed) {
     return (
       <span
         data-logo="fallback"
-        className={`flex items-center justify-center bg-gradient-to-br from-zinc-700 to-zinc-800 font-semibold text-zinc-200 ${ring} ${s.box} ${s.text}`}
+        className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-zinc-700 to-zinc-800 font-semibold text-zinc-200 ring-1 ring-white/10 ${s.box} ${s.text}`}
       >
         {symbol.slice(0, s.chars).toUpperCase()}
       </span>
     );
   }
 
+  const community = logo.source === "community";
+
   return (
-    // A plain <img> loads directly from CoinGecko's image CDN (long-lived
-    // browser caching) without using Vercel's metered image optimization.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      ref={imgRef}
-      src={src}
-      alt=""
-      aria-hidden
+    <span
       data-logo="image"
-      width={s.px}
-      height={s.px}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      draggable={false}
-      onError={() => setFailed(true)}
-      className={`bg-zinc-800 object-cover ${ring} ${s.box}`}
-    />
+      data-logo-source={logo.source}
+      title={community ? COMMUNITY_LOGO_LABEL : "Logo from CoinGecko"}
+      className={`relative inline-flex shrink-0 ${s.box}`}
+    >
+      {/* A plain <img> loads directly from the image CDN (long-lived browser
+          caching) without using Vercel's metered image optimization. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        ref={imgRef}
+        src={logo.url}
+        alt=""
+        aria-hidden
+        width={s.px}
+        height={s.px}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        draggable={false}
+        onError={() => setFailed(true)}
+        className={`rounded-full bg-zinc-800 object-cover ${s.box} ${
+          community ? "ring-2 ring-amber-400/80" : "ring-1 ring-white/10"
+        }`}
+      />
+      {community ? (
+        <>
+          <span
+            aria-hidden
+            className={`absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full bg-amber-400 font-bold leading-none text-black ring-2 ring-[#07090d] ${s.badge}`}
+          >
+            !
+          </span>
+          <span className="sr-only">Unverified community image</span>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+/** One-line key explaining the amber community-image marker. */
+export function CommunityLogoNote() {
+  return (
+    <p className="flex items-center gap-2 text-xs text-zinc-500">
+      <span
+        aria-hidden
+        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[9px] font-bold leading-none text-black"
+      >
+        !
+      </span>
+      Amber-ringed logos are community-supplied images from GeckoTerminal. They are
+      not verified, and look-alike tokens often copy real logos.
+    </p>
   );
 }

@@ -3,9 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
-  // Images may only load from this site and CoinGecko's coin-image CDN (the
-  // logo host allowed by lib/logos.ts). Only img-src is restricted, so
-  // scripts and styles are unaffected.
+  // Images may only load from this site, CoinGecko's coin-image CDN and
+  // GeckoTerminal's image host (the two logo hosts allowed by lib/logos.ts).
+  // Only img-src is restricted, so scripts and styles are unaffected.
   async headers() {
     return [
       {
@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Content-Security-Policy",
-            value: "img-src 'self' https://coin-images.coingecko.com",
+            value: "img-src 'self' https://coin-images.coingecko.com https://assets.geckoterminal.com",
           },
         ],
       },

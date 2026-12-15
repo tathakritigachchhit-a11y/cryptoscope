@@ -2,7 +2,7 @@ import { getTrendingSolanaPools, type TrendingPool } from "@/lib/coingecko";
 import { formatCompactUsd, formatPrice, formatTimeUtc } from "@/lib/format";
 import { ChangeBadge } from "./change-badge";
 import { ErrorCard } from "./error-card";
-import { TokenLogo } from "./token-logo";
+import { CommunityLogoNote, TokenLogo } from "./token-logo";
 
 const poolUrl = (address: string) =>
   `https://www.geckoterminal.com/solana/pools/${address}`;
@@ -98,6 +98,11 @@ export async function TrendingPools() {
           </li>
         ))}
       </ul>
+      {pools.some((p) => p.baseLogo?.source === "community") ? (
+        <div className="border-t border-white/[0.06] px-5 py-3">
+          <CommunityLogoNote />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -128,7 +133,7 @@ function PoolName({ pool }: { pool: TrendingPool }) {
       className="group flex items-center gap-3"
       title={`${pool.name} on GeckoTerminal`}
     >
-      <TokenLogo src={pool.baseLogoUrl} symbol={pool.baseSymbol} />
+      <TokenLogo logo={pool.baseLogo} symbol={pool.baseSymbol} />
       <span className="min-w-0">
         <span className="block truncate font-medium text-zinc-100 group-hover:text-white group-hover:underline group-hover:decoration-white/30 group-hover:underline-offset-4">
           {pool.baseSymbol}

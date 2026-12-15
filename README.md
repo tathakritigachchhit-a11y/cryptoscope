@@ -8,7 +8,12 @@ A simple Solana market research dashboard built on the free [CoinGecko API](http
 - Top 10 trending Solana pools (CoinGecko on-chain data): pool, token symbol/name, DEX, price, 24h change, 24h volume, liquidity
 - Token search by name, symbol or mint address; CoinGecko-listed tokens first, unlisted look-alikes labelled
 - Token details page (`/token/<mint address>`): price, 24h change, 24h volume, liquidity, market cap and FDV as reported, full mint address with copy button, GeckoTerminal / Solscan / CoinGecko links, and top pools
-- Token logos in trending pools, search results and token details: CoinGecko-listed tokens only (from the API's `image_url`, validated to `coin-images.coingecko.com`); initials otherwise or if an image fails
+- Token logos in trending pools, search results and token details, all taken from the `image_url` the API already returns (no extra requests):
+  - CoinGecko logos (`coin-images.coingecko.com`) for tokens listed on CoinGecko, shown normally
+  - Community-supplied GeckoTerminal images (`assets.geckoterminal.com`) shown with an amber ring, a "!" badge and a note that they are unverified (look-alike tokens often copy real logos)
+  - Initials when there is no valid image or it fails to load
+- Branding: the CryptoScope logo (`public/brand/cryptoscope-logo.png`, as provided); its symbol, cropped unchanged, is used in the header and for `app/favicon.ico`, `app/icon.png` and `app/apple-icon.png`
+- Official Solana logo on the SOL card, self-hosted at `public/brand/solana-logo.png` (from Solana Labs' [token list](https://github.com/solana-labs/token-list)), with a "SOL" badge fallback
 - Refresh button, loading skeletons, error and not-found states
 - Responsive dark UI (table on desktop, cards on mobile)
 
@@ -24,7 +29,7 @@ Browser ──> Next.js server components ──> lib/coingecko.ts ──> api.c
 
 - `lib/coingecko.ts` is **server-only**. The API key is read from `COINGECKO_API_KEY` and sent as the `x-cg-demo-api-key` header. It is never sent to the browser or logged.
 - Responses are cached on the server for ~60 seconds (`"use cache"` + `cacheLife`) to save API quota.
-- A Content-Security-Policy header limits images to this site and `coin-images.coingecko.com`.
+- A Content-Security-Policy header limits images to this site, `coin-images.coingecko.com` and `assets.geckoterminal.com`; `lib/logos.ts` validates every image URL (HTTPS, exact host, expected path, no credentials or port).
 - Endpoints used: `/simple/price`, `/onchain/networks/solana/trending_pools`, `/onchain/search/pools`, `/onchain/networks/solana/tokens/{address}` and `/onchain/networks/solana/tokens/{address}/pools`.
 
 ## Configuration

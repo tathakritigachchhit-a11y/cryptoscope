@@ -4,7 +4,7 @@ import { formatCompactUsd, formatPrice, formatTimeUtc } from "@/lib/format";
 import { SEARCH_MIN_LENGTH } from "@/lib/search";
 import { ChangeBadge } from "./change-badge";
 import { ErrorCard } from "./error-card";
-import { TokenLogo } from "./token-logo";
+import { CommunityLogoNote, TokenLogo } from "./token-logo";
 
 const poolUrl = (address: string) =>
   `https://www.geckoterminal.com/solana/pools/${address}`;
@@ -107,6 +107,11 @@ export async function SearchResults({ query }: { query: string }) {
           </li>
         ))}
       </ul>
+      {results.some((t) => t.logo?.source === "community") ? (
+        <div className="border-t border-white/[0.06] px-5 py-3">
+          <CommunityLogoNote />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -148,7 +153,7 @@ function TokenCell({ token }: { token: TokenSearchResult }) {
       aria-label={`View ${token.symbol} (${token.name}) details`}
       className="group flex min-w-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40"
     >
-      <TokenLogo src={token.logoUrl} symbol={token.symbol} />
+      <TokenLogo logo={token.logo} symbol={token.symbol} />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-medium text-zinc-100 group-hover:text-white group-hover:underline group-hover:decoration-white/30 group-hover:underline-offset-4">
