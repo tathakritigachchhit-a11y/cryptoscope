@@ -1,25 +1,23 @@
 import { getTrendingSolanaPools, type TrendingPool } from "@/lib/coingecko";
 import { formatCompactUsd, formatPrice, formatTimeUtc } from "@/lib/format";
 import { ChangeBadge } from "./change-badge";
-import { ErrorCard, errorMessage } from "./error-card";
+import { ErrorCard } from "./error-card";
 
 const poolUrl = (address: string) =>
   `https://www.geckoterminal.com/solana/pools/${address}`;
 
 export async function TrendingPools() {
-  let result: Awaited<ReturnType<typeof getTrendingSolanaPools>>;
-  try {
-    result = await getTrendingSolanaPools(10);
-  } catch (error) {
-    return (
-      <ErrorCard title="Couldn't load trending Solana pools" message={errorMessage(error)} />
-    );
+  const result = await getTrendingSolanaPools(10);
+  if (!result.ok) {
+    return <ErrorCard title="Couldn't load trending Solana pools" code={result.code} />;
   }
-  const { pools, fetchedAt } = result;
+  const { pools, fetchedAt } = result.data;
 
   if (pools.length === 0) {
     return (
-      <ErrorCard title="No trending pools" message="CoinGecko returned an empty list." />
+      <p className="rounded-2xl border border-white/[0.07] bg-white/[0.025] px-5 py-4 text-sm text-zinc-400">
+        CoinGecko returned no trending Solana pools right now.
+      </p>
     );
   }
 

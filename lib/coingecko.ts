@@ -11,6 +11,10 @@ import { cacheLife } from "next/cache";
  * - Responses are cached for ~60s ("use cache" + cacheLife) so page views and
  *   refreshes don't spend API quota. CoinGecko's own CDN caches for 30–60s,
  *   so a shorter cache would not return fresher data anyway.
+ * - Cached functions return a CoinGeckoResult instead of throwing: errors
+ *   thrown inside "use cache" lose their type and message in production, so
+ *   the UI could not tell a rate limit from a missing key. Failures are cached
+ *   only briefly (ERROR_CACHE) so they clear quickly once the cause is fixed.
  */
 
 const BASE_URL = "https://api.coingecko.com/api/v3";
@@ -18,22 +22,65 @@ const BASE_URL = "https://api.coingecko.com/api/v3";
 /** ~1 minute server cache. expire < 5 min keeps it out of the static build. */
 const MARKET_CACHE = { stale: 30, revalidate: 60, expire: 120 } as const;
 
-export class CoinGeckoError extends Error {
-  constructor(
-    message: string,
-    public readonly status?: number,
-  ) {
-    super(message);
+/** Failures are cached ~10s: long enough to avoid hammering a rate-limited
+ *  API, short enough that the next refresh soon retries. */
+const ERROR_CACHE = { stale: 0, revalidate: 10, expire: 30 } as const;
+
+export type CoinGeckoErrorCode =
+  | "missing_key" // COINGECKO_API_KEY not set on the server
+  | "unauthorized" // key rejected (401/403)
+  | "rate_limited" // 429
+  | "unavailable" // network error, timeout or 5xx
+  | "bad_response"; // other 4xx or an unexpected response body
+
+export type CoinGeckoResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: CoinGeckoErrorCode };
+
+/** Internal only: never crosses a "use cache" boundary (see settle()). */
+class CoinGeckoError extends Error {
+  constructor(public readonly code: CoinGeckoErrorCode) {
+    super(code);
     this.name = "CoinGeckoError";
   }
+}
+
+/**
+ * Runs `work` inside the caller's "use cache" scope and converts the outcome
+ * to a serializable result, choosing the cache lifetime by outcome.
+ */
+async function settle<T>(
+  work: () => Promise<T>,
+  lifetime: { stale: number; revalidate: number; expire: number },
+): Promise<CoinGeckoResult<T>> {
+  try {
+    const data = await work();
+    cacheLife(lifetime);
+    return { ok: true, data };
+  } catch (error) {
+    cacheLife(ERROR_CACHE);
+    if (error instanceof CoinGeckoError) return { ok: false, code: error.code };
+    // Unexpected (e.g. response shape changed). Log the error type only.
+    console.error(
+      `[coingecko] unexpected ${error instanceof Error ? error.name : typeof error}`,
+    );
+    return { ok: false, code: "bad_response" };
+  }
+}
+
+/** Maps an HTTP status to an error code. Exported for tests. */
+export function statusToErrorCode(status: number): CoinGeckoErrorCode {
+  if (status === 429) return "rate_limited";
+  if (status === 401 || status === 403) return "unauthorized";
+  if (status >= 500) return "unavailable";
+  return "bad_response";
 }
 
 async function cgFetch<T>(path: string): Promise<T> {
   const apiKey = process.env.COINGECKO_API_KEY;
   if (!apiKey) {
-    throw new CoinGeckoError(
-      "CoinGecko API key is not configured (COINGECKO_API_KEY).",
-    );
+    console.error("[coingecko] API key is not configured");
+    throw new CoinGeckoError("missing_key");
   }
 
   let res: Response;
@@ -43,22 +90,21 @@ async function cgFetch<T>(path: string): Promise<T> {
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    throw new CoinGeckoError("Could not reach the CoinGecko API.");
+    console.error(`[coingecko] ${path.split("?")[0]} -> network error or timeout`);
+    throw new CoinGeckoError("unavailable");
   }
 
   if (!res.ok) {
-    const message =
-      res.status === 429
-        ? "CoinGecko rate limit reached. Please try again in a minute."
-        : res.status === 401 || res.status === 403
-          ? "CoinGecko rejected the API key."
-          : `CoinGecko request failed (HTTP ${res.status}).`;
-    // Log only the path and status — never headers or the key.
+    // Log only the path and status — never headers, the query or the key.
     console.error(`[coingecko] ${path.split("?")[0]} -> HTTP ${res.status}`);
-    throw new CoinGeckoError(message, res.status);
+    throw new CoinGeckoError(statusToErrorCode(res.status));
   }
 
-  return (await res.json()) as T;
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new CoinGeckoError("bad_response");
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -86,16 +132,18 @@ type SimplePriceResponse = {
   };
 };
 
-export async function getSolPrice(): Promise<SolPrice> {
+export async function getSolPrice(): Promise<CoinGeckoResult<SolPrice>> {
   "use cache";
-  cacheLife(MARKET_CACHE);
+  return settle(fetchSolPrice, MARKET_CACHE);
+}
 
+async function fetchSolPrice(): Promise<SolPrice> {
   const data = await cgFetch<SimplePriceResponse>(
     "/simple/price?ids=solana&vs_currencies=usd&include_market_cap=true&include_24hr_vol=true&include_24hr_change=true&include_last_updated_at=true",
   );
   const sol = data.solana;
   if (typeof sol?.usd !== "number") {
-    throw new CoinGeckoError("CoinGecko returned no SOL price.");
+    throw new CoinGeckoError("bad_response");
   }
 
   return {
@@ -160,10 +208,14 @@ function toNumber(value: string | null | undefined): number | null {
 
 export async function getTrendingSolanaPools(
   limit = 10,
-): Promise<{ pools: TrendingPool[]; fetchedAt: number }> {
+): Promise<CoinGeckoResult<{ pools: TrendingPool[]; fetchedAt: number }>> {
   "use cache";
-  cacheLife(MARKET_CACHE);
+  return settle(() => fetchTrendingSolanaPools(limit), MARKET_CACHE);
+}
 
+async function fetchTrendingSolanaPools(
+  limit: number,
+): Promise<{ pools: TrendingPool[]; fetchedAt: number }> {
   const res = await cgFetch<TrendingPoolsResponse>(
     "/onchain/networks/solana/trending_pools?include=base_token,quote_token,dex&page=1",
   );
@@ -271,10 +323,14 @@ type SearchPoolsResponse = {
  */
 export async function searchSolanaTokens(
   query: string,
-): Promise<{ results: TokenSearchResult[]; fetchedAt: number }> {
+): Promise<CoinGeckoResult<{ results: TokenSearchResult[]; fetchedAt: number }>> {
   "use cache";
-  cacheLife(SEARCH_CACHE);
+  return settle(() => fetchSearchSolanaTokens(query), SEARCH_CACHE);
+}
 
+async function fetchSearchSolanaTokens(
+  query: string,
+): Promise<{ results: TokenSearchResult[]; fetchedAt: number }> {
   const res = await cgFetch<SearchPoolsResponse>(
     `/onchain/search/pools?query=${encodeURIComponent(query)}&network=solana&include=base_token,quote_token,dex&page=1`,
   );

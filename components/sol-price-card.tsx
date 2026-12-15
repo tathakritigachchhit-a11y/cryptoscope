@@ -1,15 +1,14 @@
-import { getSolPrice, type SolPrice } from "@/lib/coingecko";
+import { getSolPrice } from "@/lib/coingecko";
 import { formatCompactUsd, formatPrice, formatTimeUtc } from "@/lib/format";
 import { ChangeBadge } from "./change-badge";
-import { ErrorCard, errorMessage } from "./error-card";
+import { ErrorCard } from "./error-card";
 
 export async function SolPriceCard() {
-  let sol: SolPrice;
-  try {
-    sol = await getSolPrice();
-  } catch (error) {
-    return <ErrorCard title="Couldn't load the SOL price" message={errorMessage(error)} />;
+  const result = await getSolPrice();
+  if (!result.ok) {
+    return <ErrorCard title="Couldn't load the SOL price" code={result.code} />;
   }
+  const sol = result.data;
 
   return (
     <section className="relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-6">

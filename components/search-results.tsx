@@ -2,7 +2,7 @@ import { searchSolanaTokens, type TokenSearchResult } from "@/lib/coingecko";
 import { formatCompactUsd, formatPrice, formatTimeUtc } from "@/lib/format";
 import { SEARCH_MIN_LENGTH } from "@/lib/search";
 import { ChangeBadge } from "./change-badge";
-import { ErrorCard, errorMessage } from "./error-card";
+import { ErrorCard } from "./error-card";
 
 const poolUrl = (address: string) =>
   `https://www.geckoterminal.com/solana/pools/${address}`;
@@ -19,13 +19,11 @@ export async function SearchResults({ query }: { query: string }) {
     );
   }
 
-  let data: Awaited<ReturnType<typeof searchSolanaTokens>>;
-  try {
-    data = await searchSolanaTokens(query);
-  } catch (error) {
-    return <ErrorCard title="Search failed" message={errorMessage(error)} />;
+  const result = await searchSolanaTokens(query);
+  if (!result.ok) {
+    return <ErrorCard title="Search failed" code={result.code} />;
   }
-  const { results, fetchedAt } = data;
+  const { results, fetchedAt } = result.data;
 
   if (results.length === 0) {
     return (
