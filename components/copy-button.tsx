@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { buttonClass } from "./ui";
 
 export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -25,7 +26,7 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
       type="button"
       onClick={copy}
       aria-label={`${label} mint address`}
-      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.08]"
+      className={`${buttonClass.secondary} sm:w-auto`}
     >
       {state === "copied" ? (
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5 text-emerald-400" aria-hidden>

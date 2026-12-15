@@ -34,13 +34,19 @@ export function ErrorCard({ title, code }: { title: string; code: CoinGeckoError
     <div
       role="alert"
       data-error-code={code}
-      className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.04] p-5"
+      className="flex gap-3 rounded-xl border border-down/25 bg-down/[0.04] p-4 sm:p-5"
     >
-      <p className="text-sm font-medium text-rose-300">{title}</p>
-      <p className="mt-1 text-sm text-zinc-300">{message}</p>
-      <p className="mt-2 text-xs text-zinc-500">
-        {hint} No placeholder data is shown.
-      </p>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className="mt-0.5 h-5 w-5 shrink-0 text-down" aria-hidden>
+        <circle cx="10" cy="10" r="7.25" />
+        <path d="M10 6.5v4.25M10 13.4v.1" strokeLinecap="round" />
+      </svg>
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-zinc-100">{title}</p>
+        <p className="mt-1 text-sm leading-relaxed text-zinc-400">{message}</p>
+        <p className="mt-2 text-xs leading-relaxed text-zinc-500">
+          {hint} No placeholder data is shown.
+        </p>
+      </div>
     </div>
   );
 }

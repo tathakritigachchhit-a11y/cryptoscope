@@ -12,7 +12,7 @@ export function BrandSymbol() {
   return (
     <span
       aria-hidden
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white p-[3px] shadow-[0_0_24px_-6px_rgba(140,92,255,0.55)] ring-1 ring-white/20"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white p-[3px] ring-1 ring-white/10"
     >
       {/* Local 192px PNG; a plain <img> keeps it out of image optimization. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}

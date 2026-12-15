@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     "Live SOL price and trending Solana pools, powered by the CoinGecko API.",
 };
 
-export const viewport: Viewport = { themeColor: "#07090d" };
+export const viewport: Viewport = { themeColor: "#09090b" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

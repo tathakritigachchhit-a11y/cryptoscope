@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { RefreshButton } from "@/components/refresh-button";
 import { SearchBar, SearchBarFallback } from "@/components/search-bar";
 import { SearchResults, SearchResultsSkeleton } from "@/components/search-results";
-import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { SiteShell } from "@/components/site-chrome";
 import { SolPriceSkeleton, TrendingPoolsSkeleton } from "@/components/skeletons";
 import { SolPriceCard } from "@/components/sol-price-card";
 import { TrendingPools } from "@/components/trending-pools";
@@ -10,21 +10,8 @@ import { normalizeSearchQuery } from "@/lib/search";
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-6 sm:px-6 sm:py-10">
-      <SiteHeader
-        home
-        actions={
-          <>
-            <span className="hidden items-center gap-1.5 text-xs text-zinc-500 sm:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Data cached ~60s
-            </span>
-            <RefreshButton />
-          </>
-        }
-      />
-
-      <main className="mt-8 flex flex-col gap-6">
+    <SiteShell home actions={<RefreshButton />}>
+      <div className="flex flex-col gap-8 sm:gap-10">
         <Suspense fallback={<SearchBarFallback />}>
           <TokenSearch searchParams={searchParams} />
         </Suspense>
@@ -34,10 +21,8 @@ export default function Home({ searchParams }: PageProps<"/">) {
         <Suspense fallback={<TrendingPoolsSkeleton />}>
           <TrendingPools />
         </Suspense>
-      </main>
-
-      <SiteFooter />
-    </div>
+      </div>
+    </SiteShell>
   );
 }
 

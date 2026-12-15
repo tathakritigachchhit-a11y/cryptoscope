@@ -5,7 +5,8 @@ import type { TokenLogoImage } from "@/lib/logos";
 
 const SIZES = {
   sm: { box: "h-8 w-8", text: "text-[10px]", px: 32, chars: 3, badge: "h-3.5 w-3.5 text-[9px]" },
-  lg: { box: "h-11 w-11", text: "text-xs", px: 44, chars: 4, badge: "h-4 w-4 text-[10px]" },
+  md: { box: "h-9 w-9", text: "text-[11px]", px: 36, chars: 3, badge: "h-4 w-4 text-[10px]" },
+  lg: { box: "h-12 w-12", text: "text-sm", px: 48, chars: 4, badge: "h-[18px] w-[18px] text-[11px]" },
 } as const;
 
 export const COMMUNITY_LOGO_LABEL =
@@ -40,7 +41,7 @@ export function TokenLogo({
     return (
       <span
         data-logo="fallback"
-        className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-zinc-700 to-zinc-800 font-semibold text-zinc-200 ring-1 ring-white/10 ${s.box} ${s.text}`}
+        className={`flex shrink-0 items-center justify-center rounded-full bg-raised font-semibold text-zinc-300 ring-1 ring-line ${s.box} ${s.text}`}
       >
         {symbol.slice(0, s.chars).toUpperCase()}
       </span>
@@ -79,7 +80,7 @@ export function TokenLogo({
         <>
           <span
             aria-hidden
-            className={`absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full bg-amber-400 font-bold leading-none text-black ring-2 ring-[#07090d] ${s.badge}`}
+            className={`absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full bg-amber-400 font-bold leading-none text-black ring-2 ring-surface ${s.badge}`}
           >
             !
           </span>
@@ -93,15 +94,17 @@ export function TokenLogo({
 /** One-line key explaining the amber community-image marker. */
 export function CommunityLogoNote() {
   return (
-    <p className="flex items-center gap-2 text-xs text-zinc-500">
+    <p className="flex items-start gap-2 text-xs leading-relaxed text-zinc-500">
       <span
         aria-hidden
-        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[9px] font-bold leading-none text-black"
+        className="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold leading-none text-black"
       >
         !
       </span>
-      Amber-ringed logos are community-supplied images from GeckoTerminal. They are
-      not verified, and look-alike tokens often copy real logos.
+      <span>
+        Amber-ringed logos are community-supplied images from GeckoTerminal. They are
+        not verified, and look-alike tokens often copy real logos.
+      </span>
     </p>
   );
 }

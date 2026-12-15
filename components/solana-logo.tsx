@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
  * (public/brand/solana-logo.png, unchanged). If it fails to load, the previous
  * gradient "SOL" badge is shown instead.
  */
-export function SolanaLogo() {
+export function SolanaLogo({ size = 32 }: { size?: 32 | 40 }) {
+  const box = size === 40 ? "h-10 w-10" : "h-8 w-8";
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
@@ -21,7 +22,7 @@ export function SolanaLogo() {
     return (
       <span
         data-logo="fallback"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195] text-xs font-bold text-black"
+        className={`flex ${box} shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195] text-xs font-bold text-black`}
       >
         SOL
       </span>
@@ -34,13 +35,13 @@ export function SolanaLogo() {
       ref={imgRef}
       src="/brand/solana-logo.png"
       alt="Solana logo"
-      width={32}
-      height={32}
+      width={size}
+      height={size}
       decoding="async"
       draggable={false}
       data-logo="solana"
       onError={() => setFailed(true)}
-      className="h-8 w-8 shrink-0 rounded-full bg-black ring-1 ring-white/15"
+      className={`${box} shrink-0 rounded-full bg-black ring-1 ring-white/10`}
     />
   );
 }

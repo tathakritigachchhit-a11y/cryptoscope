@@ -3,6 +3,7 @@ import { formatCompactUsd, formatPrice, formatTimeUtc } from "@/lib/format";
 import { ChangeBadge } from "./change-badge";
 import { ErrorCard } from "./error-card";
 import { SolanaLogo } from "./solana-logo";
+import { Card, Stat } from "./ui";
 
 export async function SolPriceCard() {
   const result = await getSolPrice();
@@ -12,48 +13,39 @@ export async function SolPriceCard() {
   const sol = result.data;
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-6">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-gradient-to-br from-violet-500/20 to-emerald-400/10 blur-3xl"
-      />
-      <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <SolanaLogo />
-            <div>
-              <p className="text-sm font-medium text-zinc-200">Solana</p>
-              <p className="text-xs text-zinc-500">SOL / USD</p>
-            </div>
-          </div>
-          <div className="mt-4 flex flex-wrap items-baseline gap-3">
-            <p className="font-mono text-4xl font-semibold tracking-tight text-white tabular-nums sm:text-5xl">
-              {formatPrice(sol.usd)}
-            </p>
-            <ChangeBadge value={sol.change24h} size="lg" />
-            <span className="text-xs text-zinc-500">24h</span>
-          </div>
+    <Card as="section" aria-label="Solana price" className="p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <SolanaLogo size={40} />
+        <div className="min-w-0">
+          <p className="text-base font-semibold leading-tight text-white">Solana</p>
+          <p className="text-sm text-zinc-500">SOL / USD</p>
         </div>
-
-        <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:min-w-[360px]">
-          <Stat label="Market cap" value={formatCompactUsd(sol.marketCapUsd)} />
-          <Stat label="24h volume" value={formatCompactUsd(sol.volume24hUsd)} />
-        </dl>
+        <span className="ml-auto hidden items-center gap-1.5 text-xs text-zinc-500 sm:inline-flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-up" aria-hidden />
+          Cached ~60s
+        </span>
       </div>
-      <p className="relative mt-5 text-xs text-zinc-500">
-        CoinGecko last updated{" "}
-        {sol.lastUpdatedAt ? formatTimeUtc(sol.lastUpdatedAt * 1000) : "—"} · fetched{" "}
-        {formatTimeUtc(sol.fetchedAt)}
-      </p>
-    </section>
-  );
-}
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-white/[0.06] bg-black/20 px-4 py-3">
-      <dt className="text-xs text-zinc-500">{label}</dt>
-      <dd className="mt-1 font-mono text-lg font-medium text-zinc-100 tabular-nums">{value}</dd>
-    </div>
+      <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="text-4xl font-semibold tracking-tight text-white tabular-nums sm:text-5xl">
+          {formatPrice(sol.usd)}
+        </p>
+        <div className="flex items-center gap-2">
+          <ChangeBadge value={sol.change24h} size="lg" />
+          <span className="text-sm text-zinc-500">24h</span>
+        </div>
+      </div>
+
+      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line-soft pt-5 lg:grid-cols-4">
+        <Stat label="Market cap" value={formatCompactUsd(sol.marketCapUsd)} />
+        <Stat label="24h volume" value={formatCompactUsd(sol.volume24hUsd)} />
+        <Stat
+          label="CoinGecko updated"
+          size="sm"
+          value={sol.lastUpdatedAt ? formatTimeUtc(sol.lastUpdatedAt * 1000) : "—"}
+        />
+        <Stat label="Fetched" size="sm" value={formatTimeUtc(sol.fetchedAt)} />
+      </dl>
+    </Card>
   );
 }

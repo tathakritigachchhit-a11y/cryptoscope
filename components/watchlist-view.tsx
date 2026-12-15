@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CoinGeckoErrorCode } from "@/lib/coingecko";
 import { formatPrice, formatTimeUtc } from "@/lib/format";
 import { WATCHLIST_MAX, type WatchlistEntry } from "@/lib/watchlist";
@@ -11,9 +11,18 @@ import { ChangeBadge } from "./change-badge";
 import { ErrorCard } from "./error-card";
 import { shortAddress, TokenCell } from "./token-cell";
 import { CommunityLogoNote } from "./token-logo";
+import {
+  buttonClass,
+  Card,
+  cardClass,
+  RefreshIcon,
+  rowHover,
+  SectionHeader,
+  skeletonClass,
+  StarIcon,
+  thClass,
+} from "./ui";
 
-const panel = "rounded-2xl border border-white/[0.07] bg-white/[0.025]";
-const bar = "animate-pulse rounded-md bg-white/[0.06]";
 
 type ApiResult = { ok: true; data: WatchlistData } | { ok: false; code: CoinGeckoErrorCode };
 
@@ -96,16 +105,35 @@ export function WatchlistView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsFetch, requestKey]);
 
-  if (state.status === "loading") return <WatchlistSkeleton rows={3} />;
-  if (state.status === "unavailable") {
+  const count = entries.length;
+
+  if (state.status === "loading") {
     return (
-      <div role="alert" className={`${panel} px-5 py-6 text-sm text-zinc-300`}>
-        This browser is blocking local storage, so CryptoScope can&apos;t keep a watchlist here.
-        Allow site data for this site (or leave private browsing) and reload.
-      </div>
+      <>
+        <WatchlistHeader count={null} />
+        <WatchlistSkeleton rows={3} />
+      </>
     );
   }
-  if (entries.length === 0) return <EmptyWatchlist />;
+  if (state.status === "unavailable") {
+    return (
+      <>
+        <WatchlistHeader count={null} />
+        <div role="alert" className={`${cardClass} px-5 py-6 text-sm leading-relaxed text-zinc-300`}>
+          This browser is blocking local storage, so CryptoScope can&apos;t keep a watchlist here.
+          Allow site data for this site (or leave private browsing) and reload.
+        </div>
+      </>
+    );
+  }
+  if (count === 0) {
+    return (
+      <>
+        <WatchlistHeader count={0} />
+        <EmptyWatchlist />
+      </>
+    );
+  }
 
   const data = loaded?.data ?? null;
   const error = settled ? (loaded?.error ?? null) : null;
@@ -115,15 +143,19 @@ export function WatchlistView() {
   // can still be opened or removed.
   if (error && !data) {
     return (
-      <div className="flex flex-col gap-4">
-        <ErrorCard title="Couldn't load watchlist prices" code={error} />
-        <div>
-          <button type="button" onClick={retry} className={buttonClass}>
-            Try again
-          </button>
+      <>
+        <WatchlistHeader count={count} />
+        <div className="flex flex-col gap-4">
+          <ErrorCard title="Couldn't load watchlist prices" code={error} />
+          <div>
+            <button type="button" onClick={retry} className={buttonClass.secondary}>
+              <RefreshIcon />
+              Try again
+            </button>
+          </div>
+          <SavedList entries={entries} onRemove={remove} />
         </div>
-        <SavedList entries={entries} onRemove={remove} />
-      </div>
+      </>
     );
   }
 
@@ -131,12 +163,11 @@ export function WatchlistView() {
   const missing = new Set(data?.missing ?? []);
   const fetchedFor = new Set(loaded?.dataAddresses ?? []);
   const loading = needsFetch;
-  const rows = entries.map(({ address, ...rest }) => {
-    const entry = { address, ...rest };
-    const token = byAddress.get(address) ?? null;
+  const rows = entries.map((entry) => {
+    const token = byAddress.get(entry.address) ?? null;
     const rowState: RowState = token
       ? "ok"
-      : fetchedFor.has(address) && missing.has(address)
+      : fetchedFor.has(entry.address) && missing.has(entry.address)
         ? "missing"
         : error
           ? "unavailable"
@@ -145,139 +176,162 @@ export function WatchlistView() {
   });
 
   return (
-    <section className={panel} aria-label="Watchlist" aria-busy={loading}>
-      <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-4">
-        <div>
-          <h2 className="text-base font-semibold text-white">
-            Your tokens
-            <span className="ml-2 text-sm font-normal text-zinc-500">
-              {entries.length}/{WATCHLIST_MAX}
-            </span>
-          </h2>
-          <p className="mt-0.5 text-xs text-zinc-500">
-            Prices from CoinGecko&apos;s on-chain data. 24h change: CoinGecko market data for
-            listed tokens; for unlisted tokens, their top pool when the token is its base token.
-            &ldquo;—&rdquo; means not available.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {data ? <p className="text-xs text-zinc-500">Fetched {formatTimeUtc(data.fetchedAt)}</p> : null}
-          <button
-            type="button"
-            onClick={retry}
-            disabled={loading}
-            className={buttonClass}
-            data-testid="watchlist-refresh"
-          >
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden>
-              <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3.5H13" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            {loading ? "Loading…" : "Refresh prices"}
-          </button>
-        </div>
-      </div>
+    <>
+      <WatchlistHeader
+        count={count}
+        meta={
+          <>
+            {data ? <span className="max-sm:hidden">Fetched {formatTimeUtc(data.fetchedAt)}</span> : null}
+            <button
+              type="button"
+              onClick={retry}
+              disabled={loading}
+              className={`${buttonClass.secondary} disabled:cursor-wait`}
+              data-testid="watchlist-refresh"
+            >
+              <RefreshIcon spinning={loading} />
+              {loading ? "Loading…" : "Refresh prices"}
+            </button>
+          </>
+        }
+      />
 
       {error ? (
-        <p role="alert" className="mx-5 mb-3 rounded-lg border border-rose-500/20 bg-rose-500/[0.05] px-3 py-2 text-xs text-rose-200">
+        <p role="alert" className="mb-3 rounded-lg border border-down/25 bg-down/[0.05] px-3.5 py-2.5 text-sm text-red-200">
           Couldn&apos;t refresh prices just now, so the figures below are from{" "}
           {data ? formatTimeUtc(data.fetchedAt) : "earlier"}. Please try again in a minute.
         </p>
       ) : null}
       {data?.marketChangeUnavailable ? (
-        <p className="mx-5 mb-3 text-xs text-amber-200/80">
+        <p className="mb-3 text-sm text-amber-200/80">
           CoinGecko&apos;s 24h market change couldn&apos;t be loaded this time; showing pool data where
           available.
         </p>
       ) : null}
 
-      {/* Desktop / tablet table */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-y border-white/[0.06] text-left text-xs uppercase tracking-wider text-zinc-500">
-              <th className="py-3 pl-5 pr-3 font-medium">Token</th>
-              <th className="px-3 py-3 text-right font-medium">Price</th>
-              <th className="px-3 py-3 text-right font-medium">24h</th>
-              <th className="py-3 pl-3 pr-5 text-right font-medium">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/[0.04]">
-            {rows.map(({ entry, token, state: rowState }) => (
-              <tr key={entry.address} data-testid="watchlist-row" data-state={rowState} className="transition hover:bg-white/[0.02]">
-                <td className="py-3.5 pl-5 pr-3">
-                  <RowToken entry={entry} token={token} state={rowState} />
-                </td>
-                <td className="px-3 py-3.5 text-right font-mono text-zinc-100 tabular-nums">
-                  <PriceValue token={token} state={rowState} />
-                </td>
-                <td className="px-3 py-3.5 text-right">
-                  <ChangeValue token={token} state={rowState} />
-                </td>
-                <td className="py-3.5 pl-3 pr-5 text-right">
-                  <RemoveButton entry={entry} onRemove={remove} />
-                </td>
+      <Card as="section" aria-label="Watchlist" aria-busy={loading} className="overflow-hidden">
+        {/* Desktop / tablet table */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-line-soft text-left">
+                <th className={`py-3 pl-5 pr-3 ${thClass}`}>Token</th>
+                <th className={`px-3 py-3 text-right ${thClass}`}>Price</th>
+                <th className={`px-3 py-3 text-right ${thClass}`}>24h</th>
+                <th className={`w-px py-3 pl-3 pr-5 text-right ${thClass}`}>
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-line-soft">
+              {rows.map(({ entry, token, state: rowState }) => (
+                <tr key={entry.address} data-testid="watchlist-row" data-state={rowState} className={rowHover}>
+                  <td className="py-3.5 pl-5 pr-3">
+                    <RowToken entry={entry} token={token} state={rowState} />
+                  </td>
+                  <td className="px-3 py-3.5 text-right font-medium text-zinc-100 tabular-nums">
+                    <PriceValue token={token} state={rowState} />
+                  </td>
+                  <td className="px-3 py-3.5 text-right">
+                    <ChangeValue token={token} state={rowState} />
+                  </td>
+                  <td className="py-3.5 pl-3 pr-5 text-right">
+                    <RemoveButton entry={entry} onRemove={remove} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
-      {/* Mobile cards */}
-      <ul className="divide-y divide-white/[0.05] border-t border-white/[0.06] md:hidden">
-        {rows.map(({ entry, token, state: rowState }) => (
-          <li key={entry.address} data-testid="watchlist-card" data-state={rowState} className="px-4 py-4">
-            <div className="flex items-start justify-between gap-3">
+        {/* Mobile cards */}
+        <ul className="divide-y divide-line-soft md:hidden">
+          {rows.map(({ entry, token, state: rowState }) => (
+            <li
+              key={entry.address}
+              data-testid="watchlist-card"
+              data-state={rowState}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-4 py-4"
+            >
               <RowToken entry={entry} token={token} state={rowState} />
-              <div className="shrink-0 text-right">
-                <p className="font-mono text-sm text-zinc-100 tabular-nums">
+              <div className="text-right">
+                <p className="text-sm font-medium text-zinc-100 tabular-nums">
                   <PriceValue token={token} state={rowState} />
                 </p>
                 <div className="mt-1">
                   <ChangeValue token={token} state={rowState} />
                 </div>
               </div>
-            </div>
-            <div className="mt-2 flex justify-end">
-              <RemoveButton entry={entry} onRemove={remove} />
-            </div>
-          </li>
-        ))}
-      </ul>
+              <div className="col-span-2 flex justify-end">
+                <RemoveButton entry={entry} onRemove={remove} />
+              </div>
+            </li>
+          ))}
+        </ul>
 
-      {rows.some((r) => r.token?.logo?.source === "community") ? (
-        <div className="border-t border-white/[0.06] px-5 py-3">
-          <CommunityLogoNote />
-        </div>
+        {rows.some((r) => r.token?.logo?.source === "community") ? (
+          <div className="border-t border-line-soft px-4 py-3 sm:px-5">
+            <CommunityLogoNote />
+          </div>
+        ) : null}
+        <p className="border-t border-line-soft px-4 py-3 text-xs leading-relaxed text-zinc-500 sm:px-5">
+          24h change: CoinGecko market data for listed tokens; for unlisted tokens, their top pool
+          when the token is its base token. &ldquo;—&rdquo; means not available. Saved in this
+          browser only (localStorage); not synced to other devices.
+        </p>
+      </Card>
+      {data ? (
+        <p className="mt-3 text-xs text-zinc-500 sm:hidden">Fetched {formatTimeUtc(data.fetchedAt)}</p>
       ) : null}
-      <p className="border-t border-white/[0.06] px-5 py-3 text-xs text-zinc-500">
-        Saved in this browser only (localStorage). It isn&apos;t synced to other devices or browsers.
-      </p>
-    </section>
+    </>
   );
 }
 
 type RowState = "ok" | "missing" | "unavailable" | "loading";
 
-const buttonClass =
-  "inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-sm font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.08] disabled:cursor-wait disabled:opacity-60";
+/** Page heading with the saved count; `meta` holds the refresh controls. */
+function WatchlistHeader({ count, meta }: { count: number | null; meta?: ReactNode }) {
+  return (
+    <SectionHeader
+      as="h1"
+      title={
+        <span className="flex items-center gap-3">
+          Watchlist
+          {count !== null ? (
+            <span
+              className="rounded-md border border-line bg-raised px-2 py-0.5 text-sm font-medium tabular-nums text-zinc-300"
+              aria-label={`${count} of ${WATCHLIST_MAX} tokens`}
+            >
+              {count}/{WATCHLIST_MAX}
+            </span>
+          ) : null}
+        </span>
+      }
+      description="Tokens you've saved in this browser, with current prices from CoinGecko."
+      meta={meta}
+    />
+  );
+}
 
 function RowToken({ entry, token, state }: { entry: WatchlistEntry; token: WatchlistToken | null; state: RowState }) {
   if (token) return <TokenCell token={token} />;
   // No data (yet): show only what was saved, marked as such.
   return (
-    <Link href={`/token/${entry.address}`} className="group flex min-w-0 items-center gap-3" aria-label={`View ${entry.symbol} details`}>
+    <Link
+      href={`/token/${entry.address}`}
+      className="group flex min-w-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      aria-label={`View ${entry.symbol} details`}
+    >
       <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-zinc-700 to-zinc-800 text-[10px] font-semibold text-zinc-200 ring-1 ring-white/10 ${state === "loading" ? "animate-pulse" : ""}`}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised text-[11px] font-semibold text-zinc-300 ring-1 ring-line ${state === "loading" ? "animate-pulse" : ""}`}
       >
         {entry.symbol.slice(0, 3).toUpperCase()}
       </span>
       <div className="min-w-0">
-        <span className="font-medium text-zinc-100 group-hover:underline group-hover:decoration-white/30 group-hover:underline-offset-4">
+        <span className="block truncate font-medium text-zinc-100 group-hover:text-white">
           {entry.symbol}
         </span>
-        <p className="max-w-[220px] truncate text-xs text-zinc-500">
+        <p className="mt-0.5 max-w-[240px] truncate text-xs text-zinc-500">
           {state === "missing"
             ? "No data from CoinGecko for this address"
             : state === "unavailable"
@@ -292,12 +346,12 @@ function RowToken({ entry, token, state }: { entry: WatchlistEntry; token: Watch
 }
 
 function PriceValue({ token, state }: { token: WatchlistToken | null; state: RowState }) {
-  if (state === "loading") return <span className={`inline-block h-4 w-20 align-middle ${bar}`} aria-label="Loading price" />;
+  if (state === "loading") return <span className={`inline-block h-4 w-20 align-middle ${skeletonClass}`} aria-label="Loading price" />;
   return <>{formatPrice(token?.priceUsd ?? null)}</>;
 }
 
 function ChangeValue({ token, state }: { token: WatchlistToken | null; state: RowState }) {
-  if (state === "loading") return <span className={`inline-block h-5 w-16 align-middle ${bar}`} aria-label="Loading 24h change" />;
+  if (state === "loading") return <span className={`inline-block h-6 w-16 align-middle ${skeletonClass}`} aria-label="Loading 24h change" />;
   const change = token?.change24h ?? null;
   const source =
     change?.source === "market"
@@ -308,7 +362,7 @@ function ChangeValue({ token, state }: { token: WatchlistToken | null; state: Ro
   return (
     <span title={source} data-change-source={change?.source ?? "none"} className="inline-flex flex-col items-end gap-0.5">
       <ChangeBadge value={change?.value ?? null} />
-      {change?.source === "pool" ? <span className="text-[10px] text-zinc-500">top pool</span> : null}
+      {change?.source === "pool" ? <span className="text-xs text-zinc-500">top pool</span> : null}
     </span>
   );
 }
@@ -320,7 +374,7 @@ function RemoveButton({ entry, onRemove }: { entry: WatchlistEntry; onRemove: (a
       onClick={() => onRemove(entry.address)}
       aria-label={`Remove ${entry.symbol} from watchlist`}
       data-testid="watchlist-remove"
-      className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] px-2.5 py-1 text-xs font-medium text-zinc-400 transition hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-200"
+      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-sm text-zinc-400 outline-none transition-colors hover:border-down/40 hover:bg-down/10 hover:text-red-200 focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-3.5 w-3.5" aria-hidden>
         <path d="M5 5l10 10M15 5 5 15" strokeLinecap="round" />
@@ -333,57 +387,51 @@ function RemoveButton({ entry, onRemove }: { entry: WatchlistEntry; onRemove: (a
 /** Shown with the error card: saved tokens can still be opened or removed. */
 function SavedList({ entries, onRemove }: { entries: WatchlistEntry[]; onRemove: (address: string) => boolean }) {
   return (
-    <section className={panel} aria-label="Saved tokens">
-      <p className="px-5 pt-4 text-xs text-zinc-500">Saved tokens (prices unavailable right now)</p>
-      <ul className="divide-y divide-white/[0.05]">
+    <Card as="section" aria-label="Saved tokens">
+      <p className="px-4 pt-4 text-xs text-zinc-500 sm:px-5">Saved tokens (prices unavailable right now)</p>
+      <ul className="divide-y divide-line-soft">
         {entries.map((entry) => (
-          <li key={entry.address} className="flex items-center justify-between gap-3 px-5 py-3">
+          <li key={entry.address} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
             <RowToken entry={entry} token={null} state="unavailable" />
             <RemoveButton entry={entry} onRemove={onRemove} />
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }
 
 function EmptyWatchlist() {
   return (
-    <div className={`${panel} flex flex-col items-center px-5 py-12 text-center`} data-testid="watchlist-empty">
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#8C5CFF]/15 text-[#B79CFF]">
-        <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6">
-          <path d="m10 2.8 2.2 4.5 5 .7-3.6 3.5.9 4.9L10 14.1l-4.5 2.3.9-4.9L2.8 8l5-.7L10 2.8Z" strokeLinejoin="round" />
-        </svg>
+    <Card className="flex flex-col items-center px-6 py-14 text-center" data-testid="watchlist-empty">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-raised text-accent-soft">
+        <StarIcon className="h-5 w-5" />
       </span>
-      <p className="mt-4 text-sm font-medium text-zinc-100">Your watchlist is empty</p>
-      <p className="mt-1 max-w-sm text-sm text-zinc-500">
+      <p className="mt-4 text-base font-medium text-zinc-100">Your watchlist is empty</p>
+      <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-zinc-500">
         Search for a Solana token, open it, and choose &ldquo;Add to Watchlist&rdquo;. Up to{" "}
         {WATCHLIST_MAX} tokens, saved in this browser.
       </p>
-      <Link
-        href="/"
-        className="mt-5 inline-flex items-center rounded-lg bg-gradient-to-br from-[#9945FF] to-[#6d6cf7] px-4 py-2 text-sm font-medium text-white shadow-[0_0_20px_-6px_rgba(153,69,255,0.7)] transition hover:brightness-110"
-      >
+      <Link href="/" className={`${buttonClass.primary} mt-6`}>
         Search tokens
       </Link>
-    </div>
+    </Card>
   );
 }
 
 export function WatchlistSkeleton({ rows }: { rows: number }) {
   return (
-    <div aria-busy aria-label="Loading watchlist" className={`${panel} p-5`}>
-      <div className={`h-4 w-32 ${bar}`} />
-      <div className={`mt-2 h-3 w-72 max-w-full ${bar}`} />
-      <div className="mt-5 space-y-4">
-        {Array.from({ length: rows }, (_, i) => (
-          <div key={i} className="flex items-center gap-3">
-            <div className={`h-8 w-8 rounded-full ${bar}`} />
-            <div className={`h-3.5 w-40 ${bar}`} />
-            <div className={`ml-auto h-3.5 w-20 ${bar}`} />
+    <Card aria-busy aria-label="Loading watchlist" className="divide-y divide-line-soft">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 px-4 py-4 sm:px-5">
+          <div className={`h-9 w-9 rounded-full ${skeletonClass}`} />
+          <div className="space-y-2">
+            <div className={`h-3.5 w-28 ${skeletonClass}`} />
+            <div className={`h-3 w-40 ${skeletonClass}`} />
           </div>
-        ))}
-      </div>
-    </div>
+          <div className={`ml-auto h-3.5 w-20 ${skeletonClass}`} />
+        </div>
+      ))}
+    </Card>
   );
 }

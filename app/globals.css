@@ -5,11 +5,33 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/*
+ * CryptoScope design tokens: one near-black canvas, two neutral surfaces, one
+ * hairline colour, and the brand purple (a lighter tint of the logo's #5800F8
+ * that is readable on dark backgrounds) as the only accent.
+ */
+@theme {
+  --color-canvas: #09090b;
+  --color-surface: #111114;
+  --color-raised: #17171b;
+  --color-line: #232329;
+  --color-line-soft: #1b1b20;
+  --color-accent: #8c5cff;
+  --color-accent-soft: #b9a0ff;
+  --color-accent-strong: #6f3ff5;
+  --color-up: #3dd68c;
+  --color-down: #f7707a;
+}
+
 :root {
   color-scheme: dark;
 }
 
 body {
-  background: #07090d;
+  background: var(--color-canvas);
   color: #e4e4e7;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 40%, transparent);
 }

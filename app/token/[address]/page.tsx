@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { RefreshButton } from "@/components/refresh-button";
-import { DashboardLink, SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { DashboardLink, SiteShell } from "@/components/site-chrome";
 import { TokenDetailsSkeleton, TokenDetailsView } from "@/components/token-details";
 
 export const metadata: Metadata = {
@@ -24,19 +24,9 @@ export default function TokenPage({ params }: PageProps<"/token/[address]">) {
 
 function TokenPageShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-6 sm:px-6 sm:py-10">
-      <SiteHeader
-        actions={
-          <>
-            <DashboardLink />
-            <RefreshButton />
-          </>
-        }
-      />
-
-      <main className="mt-8">{children}</main>
-
-      <SiteFooter />
-    </div>
+    <SiteShell actions={<RefreshButton />}>
+      <DashboardLink />
+      {children}
+    </SiteShell>
   );
 }
