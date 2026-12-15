@@ -13,6 +13,7 @@ import { ChangeBadge } from "./change-badge";
 import { CopyButton } from "./copy-button";
 import { ErrorCard } from "./error-card";
 import { CommunityLogoNote, TokenLogo } from "./token-logo";
+import { WatchlistButton } from "./watchlist-button";
 
 const panel = "rounded-2xl border border-white/[0.07] bg-white/[0.025]";
 
@@ -56,6 +57,9 @@ function Overview({ token }: { token: TokenDetails }) {
             <p className="text-sm text-zinc-500">{token.symbol} · Solana</p>
           </div>
           <ListingBadge listed={listed} />
+          <div className="w-full sm:ml-auto sm:w-auto">
+            <WatchlistButton address={token.address} symbol={token.symbol} name={token.name} />
+          </div>
         </div>
 
         {token.logo?.source === "community" ? (

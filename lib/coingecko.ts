@@ -1,6 +1,13 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { safeLogo, type TokenLogoImage } from "./logos";
+import {
+  buildWatchlistData,
+  listedCoinIds,
+  type CoinMarketResponse,
+  type MultiTokensResponse,
+  type WatchlistData,
+} from "./watchlist-data";
 
 /**
  * Minimal server-only client for CoinGecko's free Demo API.
@@ -79,7 +86,8 @@ export function statusToErrorCode(status: number): CoinGeckoErrorCode {
   return "bad_response";
 }
 
-async function cgFetch<T>(path: string): Promise<T> {
+/** `logLabel` replaces the path in error logs (e.g. to keep a user's watchlist out of logs). */
+async function cgFetch<T>(path: string, logLabel: string = path.split("?")[0]): Promise<T> {
   const apiKey = process.env.COINGECKO_API_KEY;
   if (!apiKey) {
     console.error("[coingecko] API key is not configured");
@@ -93,13 +101,13 @@ async function cgFetch<T>(path: string): Promise<T> {
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    console.error(`[coingecko] ${path.split("?")[0]} -> network error or timeout`);
+    console.error(`[coingecko] ${logLabel} -> network error or timeout`);
     throw new CoinGeckoError("unavailable");
   }
 
   if (!res.ok) {
     // Log only the path and status — never headers, the query or the key.
-    console.error(`[coingecko] ${path.split("?")[0]} -> HTTP ${res.status}`);
+    console.error(`[coingecko] ${logLabel} -> HTTP ${res.status}`);
     throw new CoinGeckoError(statusToErrorCode(res.status));
   }
 
@@ -595,4 +603,52 @@ async function fetchTokenDetails(address: string): Promise<TokenDetails> {
     poolsInResponse: poolsRes.data.length,
     fetchedAt: Date.now(),
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Watchlist                                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Prices for a watchlist in at most two requests, cached together for ~1
+ * minute per set of addresses:
+ * 1. one multi-token request (up to 30 addresses) for price, logo, listing
+ *    status and each token's top pool;
+ * 2. only if some tokens are listed on CoinGecko, one /simple/price request
+ *    for their 24h change. If it fails, the list still loads; listed tokens
+ *    then fall back to their top pool's change, or "—".
+ * `addresses` must be validated, de-duplicated and sorted (parseAddressParam).
+ */
+export async function getWatchlistTokens(
+  addresses: string[],
+): Promise<CoinGeckoResult<WatchlistData>> {
+  "use cache";
+  const result = await settle(() => fetchWatchlistTokens(addresses), MARKET_CACHE);
+  // Partly failed: keep it briefly so the 24h change is retried soon.
+  // (With several cacheLife calls, Next.js uses the shortest.)
+  if (result.ok && result.data.marketChangeUnavailable) cacheLife(ERROR_CACHE);
+  return result;
+}
+
+async function fetchWatchlistTokens(addresses: string[]): Promise<WatchlistData> {
+  const multi = await cgFetch<MultiTokensResponse>(
+    `/onchain/networks/solana/tokens/multi/${addresses.map(encodeURIComponent).join(",")}?include=top_pools`,
+    `/onchain/networks/solana/tokens/multi (${addresses.length} tokens)`,
+  );
+  if (!Array.isArray(multi.data)) throw new CoinGeckoError("bad_response");
+
+  const ids = listedCoinIds(multi);
+  let market: CoinMarketResponse | null = null;
+  if (ids.length) {
+    try {
+      market = await cgFetch<CoinMarketResponse>(
+        `/simple/price?ids=${ids.join(",")}&vs_currencies=usd&include_24hr_change=true`,
+      );
+    } catch (error) {
+      if (!(error instanceof CoinGeckoError)) throw error;
+      market = null; // prices still show; see marketChangeUnavailable
+    }
+  }
+
+  return buildWatchlistData(addresses, multi, market, Date.now());
 }

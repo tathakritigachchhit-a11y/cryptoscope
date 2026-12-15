@@ -14,6 +14,7 @@ A simple Solana market research dashboard built on the free [CoinGecko API](http
   - Initials when there is no valid image or it fails to load
 - Branding: the CryptoScope logo (`public/brand/cryptoscope-logo.png`, as provided); its symbol, cropped unchanged, is used in the header and for `app/favicon.ico`, `app/icon.png` and `app/apple-icon.png`
 - Official Solana logo on the SOL card, self-hosted at `public/brand/solana-logo.png` (from Solana Labs' [token list](https://github.com/solana-labs/token-list)), with a "SOL" badge fallback
+- Personal watchlist (`/watchlist`): "Add to Watchlist" / "Remove from Watchlist" on token pages; logo, name, symbol, USD price and 24h change for up to 30 tokens; saved in the browser's localStorage (no account or database, not synced between devices)
 - Refresh button, loading skeletons, error and not-found states
 - Responsive dark UI (table on desktop, cards on mobile)
 
@@ -30,7 +31,8 @@ Browser ──> Next.js server components ──> lib/coingecko.ts ──> api.c
 - `lib/coingecko.ts` is **server-only**. The API key is read from `COINGECKO_API_KEY` and sent as the `x-cg-demo-api-key` header. It is never sent to the browser or logged.
 - Responses are cached on the server for ~60 seconds (`"use cache"` + `cacheLife`) to save API quota.
 - A Content-Security-Policy header limits images to this site, `coin-images.coingecko.com` and `assets.geckoterminal.com`; `lib/logos.ts` validates every image URL (HTTPS, exact host, expected path, no credentials or port).
-- Endpoints used: `/simple/price`, `/onchain/networks/solana/trending_pools`, `/onchain/search/pools`, `/onchain/networks/solana/tokens/{address}` and `/onchain/networks/solana/tokens/{address}/pools`.
+- Endpoints used: `/simple/price`, `/onchain/networks/solana/trending_pools`, `/onchain/search/pools`, `/onchain/networks/solana/tokens/{address}`, `/onchain/networks/solana/tokens/{address}/pools` and `/onchain/networks/solana/tokens/multi/{addresses}`.
+- Watchlist: the browser sends its saved mint addresses to `/api/watchlist`, which validates them and makes at most two CoinGecko requests for the whole list (one multi-token request, plus `/simple/price` only if listed tokens are present), cached ~60 seconds per set of addresses. Prices are CoinGecko's on-chain token prices. The 24h change is CoinGecko's market change for listed tokens; for unlisted tokens, the change of their top pool when the token is that pool's base token; otherwise "—".
 
 ## Configuration
 
@@ -49,6 +51,7 @@ npm run dev     # development server
 npm run build   # production build
 npm start       # run the production build
 npm run lint
+npm test        # unit tests (Node test runner, no extra dependencies)
 ```
 
 Data provided by CoinGecko. Not financial advice.

@@ -1,14 +1,13 @@
-import Link from "next/link";
 import { searchSolanaTokens, type TokenSearchResult } from "@/lib/coingecko";
 import { formatCompactUsd, formatPrice, formatTimeUtc } from "@/lib/format";
 import { SEARCH_MIN_LENGTH } from "@/lib/search";
 import { ChangeBadge } from "./change-badge";
 import { ErrorCard } from "./error-card";
-import { CommunityLogoNote, TokenLogo } from "./token-logo";
+import { CommunityLogoNote } from "./token-logo";
+import { TokenCell } from "./token-cell";
 
 const poolUrl = (address: string) =>
   `https://www.geckoterminal.com/solana/pools/${address}`;
-const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 const panel = "rounded-2xl border border-white/[0.07] bg-white/[0.025]";
 
@@ -142,38 +141,6 @@ function ResultsHeader({
         <p className="text-xs text-zinc-500">Fetched {formatTimeUtc(fetchedAt)}</p>
       ) : null}
     </div>
-  );
-}
-
-function TokenCell({ token }: { token: TokenSearchResult }) {
-  const listed = Boolean(token.coingeckoId);
-  return (
-    <Link
-      href={`/token/${token.address}`}
-      aria-label={`View ${token.symbol} (${token.name}) details`}
-      className="group flex min-w-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40"
-    >
-      <TokenLogo logo={token.logo} symbol={token.symbol} />
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-medium text-zinc-100 group-hover:text-white group-hover:underline group-hover:decoration-white/30 group-hover:underline-offset-4">
-            {token.symbol}
-          </span>
-          {listed ? (
-            <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-px text-[10px] font-medium text-emerald-300">
-              Listed on CoinGecko
-            </span>
-          ) : (
-            <span className="rounded border border-amber-500/20 bg-amber-500/10 px-1.5 py-px text-[10px] font-medium text-amber-300">
-              Unlisted
-            </span>
-          )}
-        </div>
-        <p className="max-w-[220px] truncate text-xs text-zinc-500">
-          {token.name} · <span className="font-mono" title={token.address}>{shortAddress(token.address)}</span>
-        </p>
-      </div>
-    </Link>
   );
 }
 

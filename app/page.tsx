@@ -1,8 +1,8 @@
 import { Suspense } from "react";
-import { BrandSymbol, BrandWordmark } from "@/components/brand";
 import { RefreshButton } from "@/components/refresh-button";
 import { SearchBar, SearchBarFallback } from "@/components/search-bar";
 import { SearchResults, SearchResultsSkeleton } from "@/components/search-results";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { SolPriceSkeleton, TrendingPoolsSkeleton } from "@/components/skeletons";
 import { SolPriceCard } from "@/components/sol-price-card";
 import { TrendingPools } from "@/components/trending-pools";
@@ -11,24 +11,18 @@ import { normalizeSearchQuery } from "@/lib/search";
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-6 sm:px-6 sm:py-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <BrandSymbol />
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight">
-              <BrandWordmark />
-            </h1>
-            <p className="text-xs text-zinc-500">Solana market dashboard</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden items-center gap-1.5 text-xs text-zinc-500 sm:flex">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            Data cached ~60s
-          </span>
-          <RefreshButton />
-        </div>
-      </header>
+      <SiteHeader
+        home
+        actions={
+          <>
+            <span className="hidden items-center gap-1.5 text-xs text-zinc-500 sm:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Data cached ~60s
+            </span>
+            <RefreshButton />
+          </>
+        }
+      />
 
       <main className="mt-8 flex flex-col gap-6">
         <Suspense fallback={<SearchBarFallback />}>
@@ -42,18 +36,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </Suspense>
       </main>
 
-      <footer className="mt-auto pt-10 text-xs text-zinc-500">
-        Data provided by{" "}
-        <a
-          href="https://www.coingecko.com/en/api"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-zinc-300 underline decoration-white/20 underline-offset-4 hover:text-white"
-        >
-          CoinGecko
-        </a>{" "}
-        (free Demo API). Not financial advice.
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
