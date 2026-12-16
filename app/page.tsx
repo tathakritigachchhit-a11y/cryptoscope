@@ -50,7 +50,7 @@ async function TokenSearch({
   );
 }
 
-/** Entry point to /compare, visible at every width (the header link is sm+). */
+/** Entry point to /compare, visible at every width (the header link is md+). */
 function CompareEntry() {
   return (
     <div className={`${cardClass} flex items-center justify-between gap-4 px-4 py-3 sm:px-5`}>

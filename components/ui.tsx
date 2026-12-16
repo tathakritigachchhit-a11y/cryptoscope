@@ -175,3 +175,13 @@ export function CompareIcon({ className = "h-4 w-4" }: { className?: string }) {
     </svg>
   );
 }
+
+/** Pie-like wedge: portfolio. */
+export function PortfolioIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className={className} aria-hidden>
+      <path d="M10 3.25a6.75 6.75 0 1 0 6.75 6.75H10V3.25Z" strokeLinejoin="round" />
+      <path d="M12.5 2.9a6.76 6.76 0 0 1 4.6 4.6h-4.6V2.9Z" strokeLinejoin="round" />
+    </svg>
+  );
+}
