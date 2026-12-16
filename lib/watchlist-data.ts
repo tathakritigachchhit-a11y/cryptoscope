@@ -17,6 +17,11 @@ export type MultiTokensResponse = {
       coingecko_coin_id: string | null;
       image_url?: string | null;
       price_usd: string | null;
+      /** Also returned; read by the token comparison (lib/compare-data.ts). */
+      volume_usd?: { h24?: string | null };
+      total_reserve_in_usd?: string | null;
+      market_cap_usd?: string | null;
+      fdv_usd?: string | null;
     };
     relationships?: {
       top_pools?: { data?: { id: string; type: string }[] | null };

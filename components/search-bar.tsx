@@ -9,7 +9,19 @@ import { SEARCH_MAX_LENGTH, SEARCH_MIN_LENGTH } from "@/lib/search";
  * Submits as GET `/?q=…` (client-side navigation via next/form). Searching on
  * submit instead of on every keystroke keeps API usage low.
  */
-export function SearchBar({ initialQuery }: { initialQuery: string }) {
+export function SearchBar({
+  initialQuery,
+  hiddenFields = {},
+  clearHref = "/",
+  label = "Search Solana tokens",
+}: {
+  initialQuery: string;
+  /** Extra GET params kept on submit (e.g. the compare page's selected tokens). */
+  hiddenFields?: Record<string, string>;
+  /** Where Clear goes when a query is showing. */
+  clearHref?: string;
+  label?: string;
+}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(initialQuery);
@@ -25,11 +37,14 @@ export function SearchBar({ initialQuery }: { initialQuery: string }) {
   function clear() {
     setValue("");
     inputRef.current?.focus();
-    if (initialQuery) router.replace("/", { scroll: false });
+    if (initialQuery) router.replace(clearHref, { scroll: false });
   }
 
   return (
     <Form action="" scroll={false} role="search" className="w-full">
+      {Object.entries(hiddenFields).map(([name, v]) => (
+        <input key={name} type="hidden" name={name} value={v} />
+      ))}
       <div className="group relative flex h-12 items-center rounded-xl border border-line bg-surface pl-3.5 pr-1.5 transition-colors focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/20 hover:border-zinc-600">
         <svg
           viewBox="0 0 20 20"
@@ -49,7 +64,7 @@ export function SearchBar({ initialQuery }: { initialQuery: string }) {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder="Token name, symbol or mint"
-          aria-label="Search Solana tokens"
+          aria-label={label}
           autoComplete="off"
           spellCheck={false}
           maxLength={SEARCH_MAX_LENGTH}

@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
+import { buildCompareData, type CompareData } from "./compare-data";
 import { safeLogo, type TokenLogoImage } from "./logos";
 import {
   buildWatchlistData,
@@ -631,6 +632,18 @@ export async function getWatchlistTokens(
 }
 
 async function fetchWatchlistTokens(addresses: string[]): Promise<WatchlistData> {
+  const { multi, market } = await fetchMultiTokensWithMarket(addresses);
+  return buildWatchlistData(addresses, multi, market, Date.now());
+}
+
+/**
+ * The two requests shared by the watchlist and the comparison: one
+ * multi-token request, then /simple/price for the listed tokens only. If the
+ * second fails, `market` is null and the tokens still load.
+ */
+async function fetchMultiTokensWithMarket(
+  addresses: string[],
+): Promise<{ multi: MultiTokensResponse; market: CoinMarketResponse | null }> {
   const multi = await cgFetch<MultiTokensResponse>(
     `/onchain/networks/solana/tokens/multi/${addresses.map(encodeURIComponent).join(",")}?include=top_pools`,
     `/onchain/networks/solana/tokens/multi (${addresses.length} tokens)`,
@@ -649,6 +662,28 @@ async function fetchWatchlistTokens(addresses: string[]): Promise<WatchlistData>
       market = null; // prices still show; see marketChangeUnavailable
     }
   }
+  return { multi, market };
+}
 
-  return buildWatchlistData(addresses, multi, market, Date.now());
+/* ------------------------------------------------------------------ */
+/* Token comparison                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Figures for 1–4 tokens (see lib/compare.ts), in the same two requests as the
+ * watchlist, cached together for ~1 minute per set of addresses. `addresses`
+ * must be validated, de-duplicated and sorted, so the same set in any order
+ * shares one cache entry; the page puts the columns back in the user's order.
+ */
+export async function getCompareTokens(
+  addresses: string[],
+): Promise<CoinGeckoResult<CompareData>> {
+  "use cache";
+  const result = await settle(async () => {
+    const { multi, market } = await fetchMultiTokensWithMarket(addresses);
+    return buildCompareData(addresses, multi, market, Date.now());
+  }, MARKET_CACHE);
+  // Partly failed: keep it briefly so the 24h change is retried soon.
+  if (result.ok && result.data.marketChangeUnavailable) cacheLife(ERROR_CACHE);
+  return result;
 }

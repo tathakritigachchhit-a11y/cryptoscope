@@ -165,3 +165,13 @@ export function ExternalIcon() {
     </svg>
   );
 }
+
+/** Two side-by-side columns: token comparison. */
+export function CompareIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className={className} aria-hidden>
+      <rect x="3" y="4" width="5.5" height="12" rx="1.5" />
+      <rect x="11.5" y="4" width="5.5" height="12" rx="1.5" />
+    </svg>
+  );
+}

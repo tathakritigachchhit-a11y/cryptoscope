@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { RefreshButton } from "@/components/refresh-button";
 import { SearchBar, SearchBarFallback } from "@/components/search-bar";
@@ -6,6 +7,7 @@ import { SiteShell } from "@/components/site-chrome";
 import { SolPriceSkeleton, TrendingPoolsSkeleton } from "@/components/skeletons";
 import { SolPriceCard } from "@/components/sol-price-card";
 import { TrendingPools } from "@/components/trending-pools";
+import { buttonClass, cardClass, CompareIcon } from "@/components/ui";
 import { normalizeSearchQuery } from "@/lib/search";
 
 export default function Home({ searchParams }: PageProps<"/">) {
@@ -15,6 +17,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
         <Suspense fallback={<SearchBarFallback />}>
           <TokenSearch searchParams={searchParams} />
         </Suspense>
+        <CompareEntry />
         <Suspense fallback={<SolPriceSkeleton />}>
           <SolPriceCard />
         </Suspense>
@@ -43,6 +46,26 @@ async function TokenSearch({
           <SearchResults query={query} />
         </Suspense>
       ) : null}
+    </div>
+  );
+}
+
+/** Entry point to /compare, visible at every width (the header link is sm+). */
+function CompareEntry() {
+  return (
+    <div className={`${cardClass} flex items-center justify-between gap-4 px-4 py-3 sm:px-5`}>
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-soft">
+          <CompareIcon />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-zinc-100">Compare tokens</p>
+          <p className="text-xs leading-relaxed text-zinc-500">Put 2–4 Solana tokens side by side.</p>
+        </div>
+      </div>
+      <Link href="/compare" data-testid="compare-entry" className={buttonClass.secondary}>
+        Compare
+      </Link>
     </div>
   );
 }

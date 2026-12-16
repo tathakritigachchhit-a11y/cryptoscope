@@ -15,6 +15,7 @@ A simple Solana market research dashboard built on the free [CoinGecko API](http
 - Branding: the CryptoScope logo (`public/brand/cryptoscope-logo.png`, as provided); its symbol, cropped unchanged, is used in the header and for `app/favicon.ico`, `app/icon.png` and `app/apple-icon.png`
 - Official Solana logo on the SOL card, self-hosted at `public/brand/solana-logo.png` (from Solana Labs' [token list](https://github.com/solana-labs/token-list)), with a "SOL" badge fallback
 - Personal watchlist (`/watchlist`): "Add to Watchlist" / "Remove from Watchlist" on token pages; logo, name, symbol, USD price and 24h change for up to 30 tokens; saved in the browser's localStorage (no account or database, not synced between devices)
+- Token comparison (`/compare`): search by name, symbol or mint address and compare 2–4 tokens side by side (price, 24h change, 24h volume, liquidity, market cap, FDV, CoinGecko listing status). The selection lives in the URL (`/compare?tokens=<mint>,<mint>`), so a comparison can be shared
 - Refresh button, loading skeletons, error and not-found states
 - Responsive dark UI (table on desktop, cards on mobile)
 
@@ -33,6 +34,7 @@ Browser ──> Next.js server components ──> lib/coingecko.ts ──> api.c
 - A Content-Security-Policy header limits images to this site, `coin-images.coingecko.com` and `assets.geckoterminal.com`; `lib/logos.ts` validates every image URL (HTTPS, exact host, expected path, no credentials or port).
 - Endpoints used: `/simple/price`, `/onchain/networks/solana/trending_pools`, `/onchain/search/pools`, `/onchain/networks/solana/tokens/{address}`, `/onchain/networks/solana/tokens/{address}/pools` and `/onchain/networks/solana/tokens/multi/{addresses}`.
 - Watchlist: the browser sends its saved mint addresses to `/api/watchlist`, which validates them and makes at most two CoinGecko requests for the whole list (one multi-token request, plus `/simple/price` only if listed tokens are present), cached ~60 seconds per set of addresses. Prices are CoinGecko's on-chain token prices. The 24h change is CoinGecko's market change for listed tokens; for unlisted tokens, the change of their top pool when the token is that pool's base token; otherwise "—".
+- Comparison: rendered on the server from the `tokens` URL parameter. Addresses are validated (invalid ones are ignored with a notice, duplicates dropped, at most 4) before the same two requests as the watchlist are made, cached ~60 seconds per set of addresses. Search reuses the dashboard's cached token search, and Add/Remove links are not prefetched, so no request is made for a comparison nobody opened. Missing figures show "—".
 
 ## Configuration
 

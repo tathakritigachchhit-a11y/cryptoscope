@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrandSymbol, BrandWordmark } from "./brand";
+import { CompareIcon } from "./ui";
 import { WatchlistNavLink } from "./watchlist-nav-link";
 
 /**
  * Page frame shared by every page: a compact sticky header (brand on the
- * left, Watchlist and page actions on the right), the page content in a
+ * left, Compare, Watchlist and page actions on the right), the page content in a
  * centred column, and the footer.
  */
 export function SiteShell({
@@ -15,7 +16,7 @@ export function SiteShell({
   children,
 }: {
   home?: boolean;
-  current?: "watchlist";
+  current?: "watchlist" | "compare";
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -41,7 +42,7 @@ export function SiteHeader({
 }: {
   home?: boolean;
   /** Marks the matching nav link as the current page. */
-  current?: "watchlist";
+  current?: "watchlist" | "compare";
   actions?: ReactNode;
 }) {
   const brand = (
@@ -79,11 +80,35 @@ export function SiteHeader({
           </Link>
         )}
         <nav aria-label="Main" className="flex shrink-0 items-center gap-2">
+          <CompareNavLink active={current === "compare"} />
           <WatchlistNavLink active={current === "watchlist"} />
           {actions}
         </nav>
       </div>
     </header>
+  );
+}
+
+/**
+ * Header link to /compare. Shown from the sm breakpoint up: below it there
+ * is no room next to Watchlist and Refresh at 320px, so phones reach the
+ * comparison from the dashboard's Compare button instead.
+ */
+function CompareNavLink({ active }: { active: boolean }) {
+  return (
+    <Link
+      href="/compare"
+      aria-current={active ? "page" : undefined}
+      data-testid="compare-nav"
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 max-sm:hidden ${
+        active
+          ? "border-accent/40 bg-accent/[0.12] text-white"
+          : "border-line bg-raised text-zinc-200 hover:border-zinc-600 hover:bg-white/[0.06] hover:text-white"
+      }`}
+    >
+      <CompareIcon className={`h-4 w-4 ${active ? "text-accent-soft" : ""}`} />
+      Compare
+    </Link>
   );
 }
 
