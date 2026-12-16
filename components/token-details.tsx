@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { getTokenDetails, type TokenDetails, type TokenPool } from "@/lib/coingecko";
 import { formatCompactUsd, formatPrice, formatTimeUtc } from "@/lib/format";
@@ -12,6 +12,7 @@ import {
 import { ChangeBadge } from "./change-badge";
 import { CopyButton } from "./copy-button";
 import { ErrorCard } from "./error-card";
+import { PriceHistorySection, PriceHistorySkeleton } from "./price-history-section";
 import { CommunityLogoNote, TokenLogo } from "./token-logo";
 import {
   Badge,
@@ -42,6 +43,9 @@ export async function TokenDetailsView({ address }: { address: string }) {
   return (
     <div className="flex flex-col gap-8">
       <Overview token={token} />
+      <Suspense fallback={<PriceHistorySkeleton />}>
+        <PriceHistorySection token={token} />
+      </Suspense>
       <AddressCard token={token} />
       <PoolsSection token={token} />
     </div>

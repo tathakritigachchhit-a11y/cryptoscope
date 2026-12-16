@@ -3,6 +3,15 @@ import { cacheLife } from "next/cache";
 import { buildCompareData, type CompareData } from "./compare-data";
 import { safeLogo, type TokenLogoImage } from "./logos";
 import {
+  isCoinGeckoId,
+  isPriceRange,
+  parseMarketChart,
+  rangeDays,
+  type MarketChartResponse,
+  type PriceHistory,
+  type PriceRange,
+} from "./price-history";
+import {
   buildWatchlistData,
   listedCoinIds,
   type CoinMarketResponse,
@@ -686,4 +695,57 @@ export async function getCompareTokens(
   // Partly failed: keep it briefly so the 24h change is retried soon.
   if (result.ok && result.data.marketChangeUnavailable) cacheLife(ERROR_CACHE);
   return result;
+}
+
+/* ------------------------------------------------------------------ */
+/* Price history (token page chart)                                    */
+/* ------------------------------------------------------------------ */
+
+/** ~5 minutes per coin and range. CoinGecko's own data is 5-minutely at best. */
+const HISTORY_CACHE = { stale: 60, revalidate: 300, expire: 600 } as const;
+
+/** A mint's CoinGecko listing changes rarely: ~1 hour. */
+const COIN_ID_CACHE = { stale: 300, revalidate: 3600, expire: 7200 } as const;
+
+/**
+ * USD price history from `/coins/{id}/market_chart` (Demo plan: 5-minute
+ * points for 24H, hourly for 7D–90D). `coinId` must be the CoinGecko id
+ * CoinGecko itself reports for the mint (TokenDetails.coingeckoId or
+ * getCoinIdForMint), never one typed by a user. An empty `points` array
+ * means CoinGecko has no prices for that range.
+ */
+export async function getPriceHistory(
+  coinId: string,
+  range: PriceRange,
+): Promise<CoinGeckoResult<PriceHistory>> {
+  "use cache";
+  return settle(() => fetchPriceHistory(coinId, range), HISTORY_CACHE);
+}
+
+async function fetchPriceHistory(coinId: string, range: PriceRange): Promise<PriceHistory> {
+  if (!isCoinGeckoId(coinId) || !isPriceRange(range)) throw new CoinGeckoError("bad_response");
+  const raw = await cgFetch<MarketChartResponse>(
+    `/coins/${coinId}/market_chart?vs_currency=usd&days=${rangeDays(range)}`,
+    `/coins/{id}/market_chart (${range})`,
+  );
+  const points = parseMarketChart(raw);
+  if (points === null) throw new CoinGeckoError("bad_response");
+  return { range, points, fetchedAt: Date.now() };
+}
+
+/**
+ * The CoinGecko id for a Solana mint (null if the token isn't listed), as
+ * reported by CoinGecko's on-chain token endpoint. Used by
+ * /api/price-history so the browser only ever sends a mint address.
+ * `address` must already be validated with isSolanaAddress().
+ */
+export async function getCoinIdForMint(address: string): Promise<CoinGeckoResult<string | null>> {
+  "use cache";
+  return settle(async () => {
+    const info = await cgFetch<TokenInfoResponse>(
+      `/onchain/networks/solana/tokens/${encodeURIComponent(address)}`,
+    );
+    const id = info?.data?.attributes?.coingecko_coin_id ?? null;
+    return isCoinGeckoId(id) ? id : null;
+  }, COIN_ID_CACHE);
 }
